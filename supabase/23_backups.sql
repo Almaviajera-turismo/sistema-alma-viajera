@@ -41,3 +41,10 @@ select cron.schedule('backup-control', '0 7 * * *', $$
     headers := '{"Content-Type":"application/json"}'::jsonb, body := '{"alerta":"backup"}'::jsonb)
   where not exists (select 1 from public.backups where creado > now() - interval '20 hours')
 $$);
+
+-- (27) Copia por mail: 03:15 de Argentina se manda el último backup comprimido a la casilla de Hernan.
+alter table public.backups add column if not exists enviado timestamptz;
+grant select, update on public.backups to service_role;
+select cron.schedule('backup-mail', '15 6 * * *', $$
+  select net.http_post(url := 'https://kwybigrovltwbgvbngdx.supabase.co/functions/v1/backup-mail',
+    headers := '{"Content-Type":"application/json"}'::jsonb, body := '{}'::jsonb) $$);
