@@ -48,3 +48,6 @@ grant select, update on public.backups to service_role;
 select cron.schedule('backup-mail', '15 6 * * *', $$
   select net.http_post(url := 'https://kwybigrovltwbgvbngdx.supabase.co/functions/v1/backup-mail',
     headers := '{"Content-Type":"application/json"}'::jsonb, body := '{}'::jsonb) $$);
+
+-- (28) El control de backup pasa a las 08:00 de Argentina y avisa solo a Hernan (ver aviso-cobro).
+select cron.alter_job((select jobid from cron.job where jobname = 'backup-control'), schedule := '0 11 * * *');

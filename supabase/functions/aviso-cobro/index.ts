@@ -29,7 +29,7 @@ const asunto = (s: string) => {
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const resp = (b: string | object, status = 200) => new Response(typeof b === "string" ? b : JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": typeof b === "string" ? "text/plain; charset=utf-8" : "application/json" } });
 
-async function enviar(subject: string, filas: [string, string][], pie = "") {
+async function enviar(subject: string, filas: [string, string][], pie = "", para: string[] = PARA) {
   const pass = (Deno.env.get("SMTP_PASS") || "").trim();   // por si se pegó con espacios o salto de línea
   if (!pass) throw new Error("Falta la contraseña de info@ (secreto SMTP_PASS)");
   const html = `<div style="background:#f4f1fa;padding:18px 10px;font-family:Arial,Helvetica,sans-serif">
@@ -40,7 +40,7 @@ ${pie ? `<p style="color:#555;margin:0;padding:12px 18px;font-size:13px;border-t
 <p style="color:#999;font-size:11px;margin:0;padding:10px 18px 14px">Aviso automático del sistema de gestión de Alma Viajera Turismo.</p></div></div>`;
   const text = subject + "\n\n" + filas.map(([k, v]) => k + ": " + v).join("\n") + (pie ? "\n\n" + pie : "");
   const client = new SMTPClient({ connection: { hostname: HOST, port: 465, tls: true, auth: { username: DE, password: pass } } });
-  try { await client.send({ from: "Alma Viajera Turismo <" + DE + ">", to: PARA, subject: asunto(subject), content: text, html }); }
+  try { await client.send({ from: "Alma Viajera Turismo <" + DE + ">", to: para, subject: asunto(subject), content: text, html }); }
   finally { await client.close(); }
 }
 
@@ -60,11 +60,11 @@ Deno.serve(async (req) => {
       return resp({ ok: true });
     }
     if (body.alerta === "backup") {
-      // lo llama la tarea programada de las 04:00 si no hubo backup; se confirma acá antes de avisar
+      // lo llama la tarea programada de las 08:00 si no hubo backup; avisa solo a Hernan; se confirma acá antes de avisar
       const { data: ult } = await db.from("backups").select("creado").order("creado", { ascending: false }).limit(1);
       const u = ult?.[0]?.creado;
       if (u && Date.now() - new Date(u).getTime() < 20 * 3600 * 1000) return resp("hay backup", 200);
-      await enviar("🛟 Atención: no se hizo el backup diario", [["Último backup", u ? hora(u) : "nunca"], ["Qué hacer", "Hernan puede hacer uno a mano en Finanzas → Backups"]]);
+      await enviar("🛟 Atención: no se hizo el backup diario", [["Último backup", u ? hora(u) : "nunca"], ["Qué hacer", "Podés hacer uno a mano en Finanzas → Backups"]], "", ["hernan@almaviajeraturismo.com"]);
       return resp({ ok: true });
     }
     const id = String(body.id || ""), tipo = body.tipo === "anulado" ? "anulado" : "nuevo";
