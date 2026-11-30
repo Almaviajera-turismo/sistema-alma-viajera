@@ -1080,3 +1080,14 @@ setInterval(()=>{if(document.visibilityState==='visible')almaAgCargar(true)},300
 {const s=$('supplierForm')?.elements.method;if(s&&![...s.options].some(o=>o.value==='Caja Grupostur'))s.add(new Option('Caja Grupostur','Caja Grupostur'),s.options[2]||null)}
 $('supplierForm')?.addEventListener('change',e=>{const f=$('supplierForm');if(e.target.name==='method'&&e.target.value==='Caja Grupostur'){f.elements.source.value='Caja Grupostur';almaOrigSync()}
  if(e.target.name==='source'&&e.target.value==='Caja Grupostur'&&f.elements.method.value!=='Caja Grupostur'){f.elements.method.value='Caja Grupostur'}});
+
+/* Vendedores con oficina asignada: solo ven y operan la caja de su oficina (Gaona = «policlinico», Centro = «centro») */
+function almaMiCaja(){if(window.demoRole!=='vendedor')return null;const o=window.almaPerfil?.().oficina||'';return o==='gaona'?'policlinico':o==='centro'?'centro':null}
+{const o=renderSellerCashStatus;renderSellerCashStatus=(...a)=>{const r=o(...a);const mc=almaMiCaja(),t=$('sellerCashStatus');
+ if(mc&&t){t.innerHTML=cashSessionCard(mc);const h=t.closest('.panel')?.querySelector('.panelhead h2');if(h)h.textContent='Caja operativa · '+cashboxName(mc)}
+ if(mc&&$('sellerCashMoves')){table('sellerCashMoves',['Fecha','Oficina','Movimiento','Detalle','Medio','Importe'],state.cashMovements.filter(m=>m.recordedBy===window.demoOperator&&m.cashbox===mc).slice(0,30).map(m=>'<tr><td>'+fmt(m.date)+'</td><td>'+esc(cashboxName(m.cashbox))+'</td><td>'+esc(m.type==='ingreso'?'Ingreso':m.type==='gasto'?'Gasto':'Retiro')+'<span class="sub">'+esc(m.category)+'</span></td><td>'+esc([m.reference,m.notes].filter(Boolean).join(' · '))+'</td><td>'+esc(m.method)+'</td><td><b>'+(m.type==='ingreso'?'':'−')+money(m.amount,m.currency)+'</b></td></tr>'),'Todavía no registraste movimientos')}
+ return r}}
+function almaFijarCaja(form,sync){const mc=almaMiCaja(),f=$(form);if(!mc||!f)return;const s=f.querySelector('select[name="cashbox"]');if(!s)return;
+ for(const op of [...s.options])if(op.value&&op.value!==mc)op.remove();s.value=mc;if(sync)window[sync]?.()}
+for(const [fn,form,sync] of [['openCashOpening','cashOpenForm','syncOpening'],['openCashClosing','cashCloseForm','syncClosing'],['openCashMovement','cashMovementForm',''],['openPayment','paymentForm','']]){
+ const o=window[fn];if(typeof o==='function')window[fn]=(...a)=>{const r=o(...a);almaFijarCaja(form,sync);return r}}
