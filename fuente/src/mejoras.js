@@ -1075,3 +1075,8 @@ window.almaAgProbar=async()=>{try{const r=await window.almaTareas.probarMail();n
 // Cargar al entrar y cada 5 minutos
 {const o=render;render=(...a)=>{const r=o(...a);try{almaAgCargar(false)}catch(e){}return r}}
 setInterval(()=>{if(document.visibilityState==='visible')almaAgCargar(true)},300000);
+
+/* Pago a proveedor: medio «Caja Grupostur» (no toca la caja de las oficinas ni el banco) */
+{const s=$('supplierForm')?.elements.method;if(s&&![...s.options].some(o=>o.value==='Caja Grupostur'))s.add(new Option('Caja Grupostur','Caja Grupostur'),s.options[2]||null)}
+$('supplierForm')?.addEventListener('change',e=>{const f=$('supplierForm');if(e.target.name==='method'&&e.target.value==='Caja Grupostur'){f.elements.source.value='Caja Grupostur';almaOrigSync()}
+ if(e.target.name==='source'&&e.target.value==='Caja Grupostur'&&f.elements.method.value!=='Caja Grupostur'){f.elements.method.value='Caja Grupostur'}});
