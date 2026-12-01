@@ -58,7 +58,7 @@ app = sub("// Semana de lunes a domingo y mes calendario",
 # Ficha del pasajero: fotos del pasaporte (las maneja online.js)
 app = sub("<span>Copia de pasaporte: disponible solo en futura versión segura</span></div>",
           "</div><div id=\"almaDocs\" class=\"alma-docs\"></div>", app)
-app = sub(" // El acumulado es por oficina y moneda", " if(window.demoRole==='vendedor')for(const m of state.cashOthers||[])out.push({...m});\n // El acumulado es por oficina y moneda", app)
+app = sub(" // El acumulado es por oficina y moneda", " if(window.demoRole==='vendedor'||window.almaAdmin)for(const m of state.cashOthers||[])out.push({...m});\n // El acumulado es por oficina y moneda", app)
 # Botón "Inicio" junto a "Volver" (pantallas y ventanas) y "Contraseña" solo en el Inicio
 app = sub("function updateBackButton(){const btn=document.getElementById('navBackButton');if(btn)btn.disabled=navHistory.length===0 && activePageId()==='inicio' && visibleDialogs().length===0 && !window.currentGroupDetail}",
           "function updateBackButton(){const atHome=activePageId()==='inicio';const btn=document.getElementById('navBackButton');if(btn)btn.disabled=navHistory.length===0 && atHome && visibleDialogs().length===0 && !window.currentGroupDetail;"
@@ -522,6 +522,10 @@ fsub("""'<tr><td>'+esc(e.concept)+'<span class="sub">'+esc(operationTitle(e.oper
 # Cuenta del pasajero: texto actualizado sobre PDF y mail
 fsub('Para guardar un PDF, elegí «Guardar como PDF» en las opciones de impresión. «Enviar email» prepara un borrador; es necesario adjuntar el PDF manualmente.',
      'Para guardar un PDF, elegí «Guardar como PDF» en las opciones de impresión. «Enviar email» manda el recibo en PDF al pasajero desde info@almaviajeraturismo.com.')
+# Rol admin: los aéreos no muestran neto ni margen (es de Finanzas)
+fsub("function renderFlights(){const isAdmin=window.demoRole==='socio';", "function renderFlights(){const isAdmin=window.demoRole==='socio'&&!window.almaAdmin;")
+fsub("function renderRoleDashboards(){\n const seller=window.demoRole==='vendedor';", "function renderRoleDashboards(){\n const seller=window.demoRole==='vendedor'||!!window.almaAdmin;")
+fsub("'Ingresaste como vendedor':'Ingresaste como socio'", "'Ingresaste como vendedor':(window.almaAdmin?'Ingresaste como administradora':'Ingresaste como socio')")
 # Control: el código de la app tiene que compilar (evita publicar una página rota)
 import re as _re, shutil as _sh, subprocess as _sp, tempfile as _tf
 _m = _re.search(r'<script type="text/plain" id="almaAppSource">([\s\S]*?)</script>', out)

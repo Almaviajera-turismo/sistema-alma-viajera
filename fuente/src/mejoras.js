@@ -962,7 +962,7 @@ async function almaCompDesdeLiq(b,file,avisar){
  if(!isFinite(r.total))throw new Error('no se encontró el «Total neto agencia» en la liquidación');
  const n=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'');
  let pr=(r.proveedor&&state.providers.find(p=>n(p.name).includes(n(r.proveedor))))||(g?.providerId&&state.providers.find(p=>p.id===g.providerId));
- if(!pr&&r.proveedor){if(window.demoRole!=='socio')throw new Error('el proveedor «'+r.proveedor+'» no está cargado en el sistema: pedile a un socio que lo dé de alta');pr={id:uid(),name:r.proveedor.toUpperCase(),category:'Operador mayorista'};state.providers.push(pr);audit('Proveedor creado','Proveedores',pr.name)}
+ if(!pr&&r.proveedor){if(!window.almaFin())throw new Error('el proveedor «'+r.proveedor+'» no está cargado en el sistema: pedile a un socio que lo dé de alta');pr={id:uid(),name:r.proveedor.toUpperCase(),category:'Operador mayorista'};state.providers.push(pr);audit('Proveedor creado','Proveedores',pr.name)}
  if(!pr)throw new Error('no se reconoció el proveedor en la liquidación');
  const key=b.kind==='grupal'?'G:'+b.groupId:'B:'+b.id;
  let e=state.expenses.find(x=>x.bookingId===b.id&&x.providerId===pr.id)||state.expenses.find(x=>b.kind!=='grupal'&&x.operationKey===key&&x.providerId===pr.id);
@@ -1102,7 +1102,7 @@ $('supplierForm')?.addEventListener('change',e=>{const f=$('supplierForm');if(e.
  if(e.target.name==='source'&&e.target.value==='Caja Grupostur'&&f.elements.method.value!=='Caja Grupostur'){f.elements.method.value='Caja Grupostur'}});
 
 /* Vendedores con oficina asignada: solo ven y operan la caja de su oficina (Gaona = «policlinico», Centro = «centro») */
-function almaMiCaja(){if(window.demoRole!=='vendedor')return null;const o=window.almaPerfil?.().oficina||'';return o==='gaona'?'policlinico':o==='centro'?'centro':null}
+function almaMiCaja(){if(window.demoRole!=='vendedor'&&!window.almaAdmin)return null;const o=window.almaPerfil?.().oficina||'';return o==='gaona'?'policlinico':o==='centro'?'centro':null}
 {const o=renderSellerCashStatus;renderSellerCashStatus=(...a)=>{const r=o(...a);const mc=almaMiCaja(),t=$('sellerCashStatus');
  if(mc&&t){t.innerHTML=cashSessionCard(mc);const h=t.closest('.panel')?.querySelector('.panelhead h2');if(h)h.textContent='Caja operativa · '+cashboxName(mc)}
  if(mc&&$('sellerCashMoves')){table('sellerCashMoves',['Fecha','Oficina','Movimiento','Detalle','Medio','Importe'],state.cashMovements.filter(m=>m.recordedBy===window.demoOperator&&m.cashbox===mc).slice(0,30).map(m=>'<tr><td>'+fmt(m.date)+'</td><td>'+esc(cashboxName(m.cashbox))+'</td><td>'+esc(m.type==='ingreso'?'Ingreso':m.type==='gasto'?'Gasto':'Retiro')+'<span class="sub">'+esc(m.category)+'</span></td><td>'+esc([m.reference,m.notes].filter(Boolean).join(' · '))+'</td><td>'+esc(m.method)+'</td><td><b>'+(m.type==='ingreso'?'':'−')+money(m.amount,m.currency)+'</b></td></tr>'),'Todavía no registraste movimientos')}
@@ -1111,3 +1111,12 @@ function almaFijarCaja(form,sync){const mc=almaMiCaja(),f=$(form);if(!mc||!f)ret
  for(const op of [...s.options])if(op.value&&op.value!==mc)op.remove();s.value=mc;if(sync)window[sync]?.()}
 for(const [fn,form,sync] of [['openCashOpening','cashOpenForm','syncOpening'],['openCashClosing','cashCloseForm','syncClosing'],['openCashMovement','cashMovementForm',''],['openPayment','paymentForm','']]){
  const o=window[fn];if(typeof o==='function')window[fn]=(...a)=>{const r=o(...a);almaFijarCaja(form,sync);return r}}
+
+/* ---------- Rol «admin» (Romina): edita todo como un socio, pero sin Finanzas ---------- */
+window.almaFin=()=>window.demoRole==='socio'&&!window.almaAdmin;
+const ALMA_FIN_PAGES=['tesoreria','caja','proveedores','informes','bitacora','vendedores'];
+{const st=document.createElement('style');st.textContent=ALMA_FIN_PAGES.map(p=>'body.alma-admin [data-page="'+p+'"]').join(',')+'{display:none!important}'
+  +'body.alma-admin [data-page="cajaoperativa"]{display:flex!important}body.alma-admin .nav-label.admin{display:none!important}';document.head.appendChild(st)}
+{const o=window.switchPage;window.switchPage=(id,...a)=>o(window.almaAdmin&&ALMA_FIN_PAGES.includes(id)?'inicio':id,...a)}
+setTimeout(()=>{for(const fn of ['openExpense','openSupplierPayment','commitSupplierPayment','openCashTransfer','saveCommissionRate','payCommission','undoCommission','printReport','openProvider','openProviderProfile','openEditCashMovement','openBankSetup','bankCashMove','openGroupFinance','openGroupExpense','openGroupSupplierPayment','exportGroupFinanceExcel']){
+  const o=window[fn];if(typeof o==='function')window[fn]=(...a)=>{if(window.almaAdmin){alert('Eso es de Finanzas: lo manejan los socios.');return}return o(...a)}}},0);

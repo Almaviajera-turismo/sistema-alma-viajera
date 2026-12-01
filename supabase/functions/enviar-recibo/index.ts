@@ -22,7 +22,7 @@ Deno.serve(async (req) => {
     const u = ur.ok ? await ur.json() : null;
     if (!u?.id) return resp("Sesión no válida. Volvé a entrar al sistema.", 401);
     const { data: per } = await db.from("perfiles").select("nombre, rol, activo").eq("id", u.id).maybeSingle();
-    if (!per?.activo || !["socio", "vendedor"].includes(per.rol)) return resp("No autorizado", 403);
+    if (!per?.activo || !["socio", "vendedor", "admin"].includes(per.rol)) return resp("No autorizado", 403);
 
     const b = await req.json().catch(() => ({}));
     const id = String(b.cobro_id || ""), to = String(b.to || "").trim(), pdf = String(b.pdf || "");

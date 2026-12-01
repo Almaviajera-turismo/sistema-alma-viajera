@@ -27,7 +27,7 @@ window.almaRenderGroupFicha=()=>{
   +'</div>';
  h+='<h4>Programa y servicios incluidos</h4><div class="alma-ficha-prog">'+(g.description?esc(g.description):'<span class="sub">Sin programa cargado.</span>')+'</div>';
  h+='<h4>Pasajeros</h4><div class="alma-ficha-grid">'+almaFila('Pasajeros',String(almaPlazas(id)))+almaFila('Total vendido',money(vendido,c))+almaFila('Cobrado',money(cobrado,c))+almaFila('Saldo a cobrar',money(vendido-cobrado,c))+'</div>';
- if(socio){
+ if(window.almaFin()){
   const es=state.expenses.filter(e=>e.operationKey==='G:'+id);
   h+='<div class="alma-ficha-head"><h4>Pagos al operador y vencimientos</h4><button type="button" class="btn tiny" onclick="openGroupExpense(&quot;'+id+'&quot;)">+ Agregar compromiso y vencimientos</button></div>';
   h+=es.length?'<div class="tablewrap"><table class="table"><thead><tr><th>Próximo vencimiento</th><th>Proveedor / concepto</th><th>Total</th><th>Pagado</th><th>Pendiente</th><th>Acción</th></tr></thead><tbody>'

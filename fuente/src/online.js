@@ -298,7 +298,7 @@ async function loadAll() {
     for (const r of rows[name]) byId.get(r[fk])?.[field].push(fromRow(r, MAPS[name]));
   }
   state.nextReceipt = 1 + Math.max(0, ...state.payments.map(p => Number(String(p.number || '').replace(/\D/g, '')) || 0));
-  if (profile?.rol === 'vendedor') {
+  if (profile?.rol === 'vendedor' || profile?.rol === 'admin') {
     try {
       state.cashOthers = (await rest('POST', 'rpc/efectivo_interno', {})).map(r => ({
         date: r.fecha, recordedAt: r.registrado || '', recordedBy: '', cashbox: fromCaja(r.caja), category: 'Movimiento interno',
@@ -469,11 +469,14 @@ function start(state) {
   document.body.appendChild(s);
   APP = window.__ALMA_APP;
   // Usuario real en lugar del selector de prueba
-  window.changeDemoRole(profile.rol);
+  // admin: edita como socio pero sin Finanzas (mejoras.js oculta lo financiero con window.almaAdmin)
+  window.almaAdmin = profile.rol === 'admin';
+  document.body.classList.toggle('alma-admin', window.almaAdmin);
+  window.changeDemoRole(profile.rol === 'admin' ? 'socio' : profile.rol);
   window.demoOperator = profile.nombre;
   document.body.classList.add('alma-online');
   $('almaUserName').textContent = profile.nombre;
-  $('almaUserRole').textContent = profile.rol === 'socio' ? 'Socio' : 'Vendedor' + (profile.oficina ? ' · ' + (profile.oficina === 'gaona' ? 'Gaona' : 'Centro') : '');
+  $('almaUserRole').textContent = profile.rol === 'socio' ? 'Socio' : (profile.rol === 'admin' ? 'Administradora' : 'Vendedor') + (profile.oficina ? ' · ' + (profile.oficina === 'gaona' ? 'Gaona' : 'Centro') : '');
   $('almaUserBox').hidden = false;
   takeSnapshot(APP.getState());
   wireFormDoc();
@@ -602,14 +605,14 @@ window.almaLoadDocs = async pid => {
   catch (e) { if (box.dataset.pid === pid) list.innerHTML = '<span class="alma-msg">' + esc(e.message) + '</span>'; return; }
   if (box.dataset.pid !== pid) return;
   const items = all.filter(x => x.id), hasOld = all.some(x => !x.id && x.name === 'anteriores');
-  if (profile?.rol === 'socio' && hasOld)
+  if ((profile?.rol === 'socio' || profile?.rol === 'admin') && hasOld)
     box.querySelector('.alma-docs-old').innerHTML = '<button type="button" class="textlink subtle-link" onclick="almaVerAnteriores(\'' + pid + '\')">Ver archivos anteriores (reemplazados)</button>';
   if (!items.length) { list.innerHTML = '<span class="sub">Todavía no hay foto del pasaporte. Tocá «+ Agregar archivo».</span>'; return; }
   list.innerHTML = items.map((it, i) => '<div class="alma-doc" data-i="' + i + '"><div class="alma-thumb">…</div><div class="alma-doc-info">'
     + '<span class="sub">' + (it.metadata?.mimetype === 'application/pdf' ? 'PDF' : 'Foto') + ' · subido ' + esc(String(it.created_at || '').slice(0, 10).split('-').reverse().join('/')) + '</span>'
     + '<div class="alma-doc-btns"><a class="btn ghost tiny" target="_blank" rel="noopener">Ver</a><a class="btn ghost tiny">Descargar</a>'
     + '<label class="btn ghost tiny' + (vencido ? ' alma-rep-hot' : '') + '">↻ Reemplazar<input type="file" accept="image/*,application/pdf" hidden onchange="almaReplaceOne(\'' + pid + '\',\'' + esc(it.name) + '\',' + i + ',this)"></label>'
-    + (profile?.rol === 'socio' ? '<button class="btn plain tiny" onclick="almaDeleteDoc(\'' + pid + '\',\'' + esc(it.name) + '\')">Borrar</button>' : '')
+    + (profile?.rol === 'socio' || profile?.rol === 'admin' ? '<button class="btn plain tiny" onclick="almaDeleteDoc(\'' + pid + '\',\'' + esc(it.name) + '\')">Borrar</button>' : '')
     + '</div></div></div>').join('');
   items.forEach(async (it, i) => {
     const el = list.querySelector('[data-i="' + i + '"]');
@@ -892,7 +895,7 @@ window.almaVerFolleto = () => {
   if (!g?.brochure) return;
   const url = g.brochure, d = $('almaFolletoDialog');
   $('almaFolletoTitulo').textContent = 'Folleto · ' + g.name;
-  const prev = profile?.rol === 'socio' ? (g.folletos_anteriores || []) : [];
+  const prev = profile?.rol === 'socio' || profile?.rol === 'admin' ? (g.folletos_anteriores || []) : [];
   $('almaFolletoCuerpo').innerHTML = (isPdfUrl(url)
     ? '<iframe src="' + esc(url) + '" title="Folleto"></iframe>'
     : '<img src="' + esc(url) + '" alt="Folleto de ' + esc(g.name) + '">')
