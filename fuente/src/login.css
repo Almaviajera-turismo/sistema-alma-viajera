@@ -211,4 +211,22 @@ body[data-role="socio"] .alma-nav-vend { display: none !important; }
 .alma-ag-txt .sub { display: block; }
 .alma-ag-vinc { display: inline-block; margin-top: 3px; font-size: 12.5px; }
 .alma-ag-acc { display: flex; gap: 4px; }
+
+.alma-cal{border:1px solid #e4def2;border-radius:14px;padding:10px;background:#fff}
+.alma-cal-h{display:flex;align-items:center;gap:8px;margin-bottom:8px}.alma-cal-h b{font-size:16px;color:#3b2f7a;min-width:150px;text-align:center}
+.alma-cal-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.alma-cal-w{text-align:center;font-size:11px;font-weight:700;color:#8a80a8;padding:2px 0}
+.alma-cal-d{position:relative;min-height:84px;border:1px solid #eee9f7;border-radius:8px;background:#fbfaff;padding:4px;text-align:left;display:flex;flex-direction:column;gap:2px;cursor:pointer;overflow:hidden;font:inherit;color:inherit}
+.alma-cal-d.vacio{background:transparent;border:0;cursor:default}
+.alma-cal-d .n{font-size:12px;font-weight:700;color:#5d547a}
+.alma-cal-d.hoy{border-color:#f39200;background:#fff7ea}.alma-cal-d.hoy .n{color:#d27c00}
+.alma-cal-d.sel{outline:2px solid #3b2f7a;outline-offset:-1px}
+.alma-cal-d .t{font-size:10.5px;line-height:1.25;background:#ece6fa;color:#3b2f7a;border-radius:4px;padding:1px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.alma-cal-d .t.urg{background:#fde3dc;color:#b13c1c}.alma-cal-d .t.ok{background:#eef1ee;color:#8a948a;text-decoration:line-through}
+.alma-cal-d.venc .t:not(.ok){background:#fde3dc;color:#b13c1c}
+.alma-cal-d .mas{font-size:10px;color:#8a80a8}
+.alma-cal-d .pt{display:none;position:absolute;top:4px;right:4px;font-style:normal;font-size:10px;font-weight:700;background:#3b2f7a;color:#fff;border-radius:999px;min-width:16px;height:16px;line-height:16px;text-align:center;padding:0 4px}
+.alma-cal-d.venc .pt{background:#b13c1c}
+.alma-cal-dia{margin-top:12px}.alma-cal-dh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+@media (max-width:700px){.alma-cal-d{min-height:46px;align-items:center;padding:3px 2px}.alma-cal-d .t,.alma-cal-d .mas{display:none}.alma-cal-d .pt{display:block;position:static;margin-top:2px}.alma-cal-g{gap:3px}}
 </style>

@@ -992,7 +992,7 @@ window.almaCompDesdeLiqInp=async(id,inp)=>{const f=inp.files?.[0];inp.value='';c
 {const o=window.openPayment;window.openPayment=(...a)=>{const r=o(...a);const s=$('paymentForm')?.elements.method;if(s){s.value='Efectivo';s.dispatchEvent(new Event('change',{bubbles:true}))}return r}}
 
 /* ---------- 📋 Mi agenda: tareas personales de cada socio/vendedor (los socios también ven las de los vendedores) ---------- */
-let ALMA_TAREAS=[],ALMA_EQUIPO=[],almaAgVer='',almaAgTab='hoy',almaAgCarga=0;
+let ALMA_TAREAS=[],ALMA_EQUIPO=[],almaAgVer='',almaAgTab='hoy',almaAgCarga=0,almaAgMes='',almaAgDia='';
 pageTitles.agenda='Mi agenda';
 {const ini=document.querySelector('nav [data-page="inicio"]')||document.querySelector('[data-page="inicio"]');
  if(ini&&!document.querySelector('nav [data-page="agenda"]')){ini.insertAdjacentHTML('afterend','<button data-page="agenda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M9 15l2 2 4-4"/></svg><span>Mi agenda</span><b class="alma-ag-badge" id="almaAgBadge" style="display:none"></b></button>');
@@ -1020,12 +1020,32 @@ function almaAgRender(){const box=$('almaAgLista');if(!box)return;const yo=almaY
  if(!almaAgVer)almaAgVer=yo;
  sel.innerHTML='<option value="'+esc(yo)+'">Mi agenda</option><option value="__asignadas">Tareas que asigné a otros</option>'+(socio?vends.map(n=>'<option value="'+esc(n)+'">Agenda de '+esc(n)+'</option>').join(''):'');sel.value=almaAgVer;sel.style.display='';
  $('almaAgTit').textContent=almaAgVer===yo?'Mi agenda':almaAgVer==='__asignadas'?'Tareas que asigné':'Agenda de '+almaAgVer;
- const ts=almaAgDe(almaAgVer),c=k=>ts.filter(t=>k==='hoy'?['hoy','vencida'].includes(almaAgEstado(t)):almaAgEstado(t)===k).length;
- const tabs=[['hoy','Hoy y vencidas'],['prox','Próximas'],['sinfecha','Sin fecha'],['hecha','Hechas']];
+ const ts=almaAgDe(almaAgVer),c=k=>k==='cal'?ts.filter(t=>!t.hecha&&String(t.fecha||'').slice(0,7)===(almaAgMes||today().slice(0,7))).length:ts.filter(t=>k==='hoy'?['hoy','vencida'].includes(almaAgEstado(t)):almaAgEstado(t)===k).length;
+ const tabs=[['hoy','Hoy y vencidas'],['prox','Próximas'],['cal','📅 Calendario'],['sinfecha','Sin fecha'],['hecha','Hechas']];
  $('almaAgTabs').innerHTML=tabs.map(([k,l])=>'<button type="button" class="'+(almaAgTab===k?'on':'')+'" onclick="almaAgSetTab(&quot;'+k+'&quot;)">'+l+' <b>'+c(k)+'</b></button>').join('');
+ if(almaAgTab==='cal'){box.innerHTML=almaAgCal(ts);return}
  let ls=ts.filter(t=>almaAgTab==='hoy'?['hoy','vencida'].includes(almaAgEstado(t)):almaAgEstado(t)===almaAgTab);
  if(almaAgTab==='hecha')ls=ls.sort((a,b)=>String(b.hecha).localeCompare(String(a.hecha))).slice(0,60);
  box.innerHTML=ls.length?ls.map(almaAgItem).join(''):'<p class="empty">'+(almaAgTab==='hoy'?'No hay tareas para hoy ni vencidas. 👌':'No hay tareas acá.')+'</p>'}
+const ALMA_MESES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+function almaAgCal(ts){const h=today();if(!almaAgMes)almaAgMes=h.slice(0,7);if(!almaAgDia||almaAgDia.slice(0,7)!==almaAgMes)almaAgDia=almaAgMes===h.slice(0,7)?h:almaAgMes+'-01';
+ const [y,m]=almaAgMes.split('-').map(Number),dias=new Date(y,m,0).getDate(),ini=(new Date(y,m-1,1).getDay()+6)%7,p=n=>String(n).padStart(2,'0');
+ const por={};ts.forEach(t=>{if(t.fecha&&t.fecha.slice(0,7)===almaAgMes)(por[t.fecha]=por[t.fecha]||[]).push(t)});
+ let cel='';for(let i=0;i<ini;i++)cel+='<div class="alma-cal-d vacio"></div>';
+ for(let d=1;d<=dias;d++){const f=almaAgMes+'-'+p(d),l=(por[f]||[]).sort((a,b)=>!!a.hecha-!!b.hecha||String(a.hora||'').localeCompare(String(b.hora||'')));
+  const pend=l.filter(t=>!t.hecha),venc=pend.length&&f<h;
+  cel+='<button type="button" class="alma-cal-d'+(f===h?' hoy':'')+(f===almaAgDia?' sel':'')+(venc?' venc':'')+'" onclick="almaAgSetDia(&quot;'+f+'&quot;)"><span class="n">'+d+'</span>'
+   +l.slice(0,3).map(t=>'<span class="t'+(t.hecha?' ok':t.prioridad==='urgente'?' urg':'')+'">'+(t.hora?esc(t.hora)+' ':'')+esc(t.titulo)+'</span>').join('')
+   +(l.length>3?'<span class="mas">+'+(l.length-3)+'</span>':'')+(pend.length?'<i class="pt">'+pend.length+'</i>':'')+'</button>'}
+ const ya=(por[almaAgDia]||[]).sort((a,b)=>!!a.hecha-!!b.hecha||String(a.hora||'').localeCompare(String(b.hora||'')));
+ const fd=new Date(almaAgDia+'T12:00:00').toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'});
+ return '<div class="alma-cal"><div class="alma-cal-h"><button class="btn ghost tiny" type="button" onclick="almaAgMesMover(-1)">‹</button><b>'+ALMA_MESES[m-1]+' '+y+'</b><button class="btn ghost tiny" type="button" onclick="almaAgMesMover(1)">›</button>'
+  +(almaAgMes!==h.slice(0,7)?'<button class="btn plain tiny" type="button" onclick="almaAgMesMover(0,1)">Hoy</button>':'')+'</div>'
+  +'<div class="alma-cal-g">'+['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map(x=>'<div class="alma-cal-w">'+x+'</div>').join('')+cel+'</div></div>'
+  +'<div class="alma-cal-dia"><div class="alma-cal-dh"><b>'+esc(fd.charAt(0).toUpperCase()+fd.slice(1))+'</b><button class="btn tiny" type="button" onclick="almaTareaForm(null,{fecha:&quot;'+almaAgDia+'&quot;})">+ Tarea este día</button></div>'
+  +(ya.length?ya.map(almaAgItem).join(''):'<p class="empty">No hay tareas este día.</p>')+'</div>'}
+window.almaAgSetDia=f=>{almaAgDia=f;almaAgRender()};
+window.almaAgMesMover=(n,hoy)=>{if(hoy){almaAgMes='';almaAgDia='';almaAgRender();return}const [y,m]=(almaAgMes||today().slice(0,7)).split('-').map(Number),d=new Date(y,m-1+n,1);almaAgMes=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');almaAgDia='';almaAgRender()};
 window.almaAgSetVer=v=>{almaAgVer=v;almaAgRender()};window.almaAgSetTab=k=>{almaAgTab=k;almaAgRender()};
 {const o=window.switchPage;window.switchPage=(id,...a)=>{const r=o(id,...a);if(id==='agenda'){almaAgRender();almaAgCargar(true)}return r}}
 function almaAgBanner(){const yo=almaYoAg(),mias=ALMA_TAREAS.filter(t=>t.para===yo&&!t.hecha),hoy=mias.filter(t=>almaAgEstado(t)==='hoy').length,venc=mias.filter(t=>almaAgEstado(t)==='vencida').length;
