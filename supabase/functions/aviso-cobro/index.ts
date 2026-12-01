@@ -1,7 +1,7 @@
 // Alma Viajera · aviso por mail a los socios cuando se registra (o anula) un cobro.
 // Lo llama la base de datos (trigger en «cobros» vía pg_net). Sale desde info@almaviajeraturismo.com.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
+import nodemailer from "npm:nodemailer@6.9.16";
 
 const DE = "info@almaviajeraturismo.com";
 const PARA = ["hernan@almaviajeraturismo.com", "diego@almaviajeraturismo.com", "adriel@almaviajeraturismo.com", "sandro@almaviajeraturismo.com"];
@@ -16,15 +16,6 @@ const fecha = (d: string) => d ? d.slice(0, 10).split("-").reverse().join("/") :
 const hora = (t: string) => t ? new Date(t).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 const OFI: Record<string, string> = { centro: "Centro", gaona: "Gaona", policlinico: "Gaona" };
-// Asunto codificado a mano (RFC 2047, base64 en trozos de caracteres completos): denomailer
-// parte mal los asuntos largos con tildes/emojis y el mail llega con los encabezados «sucios».
-const asunto = (s: string) => {
-  if (/^[\x20-\x7e]*$/.test(s)) return s;
-  const enc = new TextEncoder(), partes: string[] = []; let buf = "";
-  for (const ch of s) { if (enc.encode(buf + ch).length > 42) { partes.push(buf); buf = ""; } buf += ch; }
-  if (buf) partes.push(buf);
-  return partes.map((p) => "=?UTF-8?B?" + btoa(String.fromCharCode(...enc.encode(p))) + "?=").join(" ");
-};
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const resp = (b: string | object, status = 200) => new Response(typeof b === "string" ? b : JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": typeof b === "string" ? "text/plain; charset=utf-8" : "application/json" } });
@@ -39,9 +30,9 @@ async function enviar(subject: string, filas: [string, string][], pie = "", para
 ${pie ? `<p style="color:#555;margin:0;padding:12px 18px;font-size:13px;border-top:1px solid #eee">${esc(pie)}</p>` : ""}
 <p style="color:#999;font-size:11px;margin:0;padding:10px 18px 14px">Aviso automático del sistema de gestión de Alma Viajera Turismo.</p></div></div>`;
   const text = subject + "\n\n" + filas.map(([k, v]) => k + ": " + v).join("\n") + (pie ? "\n\n" + pie : "");
-  const client = new SMTPClient({ connection: { hostname: HOST, port: 465, tls: true, auth: { username: DE, password: pass } } });
-  try { await client.send({ from: "Alma Viajera Turismo <" + DE + ">", to: para, subject: asunto(subject), content: text, html }); }
-  finally { await client.close(); }
+  const client = nodemailer.createTransport({ host: HOST, port: 465, secure: true, auth: { user: DE, pass } });
+  try { await client.sendMail({ from: "Alma Viajera Turismo <" + DE + ">", to: para, subject: subject, text: text, html }); }
+  finally { client.close(); }
 }
 
 Deno.serve(async (req) => {

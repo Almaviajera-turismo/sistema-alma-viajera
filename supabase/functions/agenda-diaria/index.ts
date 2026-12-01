@@ -1,7 +1,7 @@
 // Alma Viajera · mail diario (08:00) a cada socio/vendedor con sus tareas de hoy y las vencidas.
 // Lo llama la tarea programada «agenda-diaria»; un solo envío por día. Con {prueba:true} y sesión, se lo manda solo a quien lo pide.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
+import nodemailer from "npm:nodemailer@6.9.16";
 
 const DE = "info@almaviajeraturismo.com";
 const HOST = Deno.env.get("SMTP_HOST") || "c265.ferozo.com";
@@ -11,13 +11,6 @@ const db = createClient(URL_, KEY, { auth: { persistSession: false, autoRefreshT
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const resp = (b: string | object, status = 200) => new Response(typeof b === "string" ? b : JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": typeof b === "string" ? "text/plain; charset=utf-8" : "application/json" } });
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
-const asunto = (s: string) => {
-  if (/^[\x20-\x7e]*$/.test(s)) return s;
-  const enc = new TextEncoder(), partes: string[] = []; let buf = "";
-  for (const ch of s) { if (enc.encode(buf + ch).length > 42) { partes.push(buf); buf = ""; } buf += ch; }
-  if (buf) partes.push(buf);
-  return partes.map((p) => "=?UTF-8?B?" + btoa(String.fromCharCode(...enc.encode(p))) + "?=").join(" ");
-};
 const hoyAR = () => new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
 const fmt = (d: string) => d ? d.split("-").reverse().join("/") : "";
 type T = { titulo: string; fecha: string; hora?: string; prioridad: string; creada_por: string; vinculo?: string; notas?: string };
@@ -55,16 +48,16 @@ Deno.serve(async (req) => {
       const { error: dup } = await db.from("agenda_envios").insert({ dia: hoyAR() });
       if (dup) return resp("ya enviado hoy", 200);
     }
-    const client = new SMTPClient({ connection: { hostname: HOST, port: 465, tls: true, auth: { username: DE, password: pass } } });
+    const client = nodemailer.createTransport({ host: HOST, port: 465, secure: true, auth: { user: DE, pass } });
     let n = 0;
     try {
       for (const x of lista) {
         if (!x.email || !x.tareas?.length) continue;
         const m = armar(x.nombre, x.tareas);
-        await client.send({ from: "Alma Viajera Turismo <" + DE + ">", to: [x.email], subject: asunto(m.titulo), content: m.text, html: m.html });
+        await client.sendMail({ from: "Alma Viajera Turismo <" + DE + ">", to: [x.email], subject: m.titulo, text: m.text, html: m.html });
         n++;
       }
-    } finally { await client.close(); }
+    } finally { client.close(); }
     return resp({ ok: true, enviados: n });
   } catch (e) {
     console.error(e);
