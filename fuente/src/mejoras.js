@@ -1016,7 +1016,7 @@ function almaAgItem(t){const e=almaAgEstado(t),yo=almaYoAg();
   +(t.notas?'<span class="sub">'+esc(t.notas)+'</span>':'')+almaAgVinc(t)+'</div>'
   +'<div class="alma-ag-acc"><button class="btn ghost tiny" type="button" onclick="almaTareaForm(&quot;'+t.id+'&quot;)">✎</button><button class="btn plain tiny" type="button" onclick="almaTareaBorrar(&quot;'+t.id+'&quot;)">🗑</button></div></div>'}
 function almaAgRender(){const box=$('almaAgLista');if(!box)return;const yo=almaYoAg(),socio=window.demoRole==='socio';
- const sel=$('almaAgQuien'),vends=ALMA_EQUIPO.filter(p=>p.rol==='vendedor').map(p=>p.nombre);
+ const sel=$('almaAgQuien'),vends=ALMA_EQUIPO.filter(p=>p.rol==='vendedor'||p.rol==='admin').map(p=>p.nombre);
  if(!almaAgVer)almaAgVer=yo;
  sel.innerHTML='<option value="'+esc(yo)+'">Mi agenda</option><option value="__asignadas">Tareas que asigné a otros</option>'+(socio?vends.map(n=>'<option value="'+esc(n)+'">Agenda de '+esc(n)+'</option>').join(''):'');sel.value=almaAgVer;sel.style.display='';
  $('almaAgTit').textContent=almaAgVer===yo?'Mi agenda':almaAgVer==='__asignadas'?'Tareas que asigné':'Agenda de '+almaAgVer;

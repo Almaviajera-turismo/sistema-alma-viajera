@@ -1,5 +1,5 @@
 // Alma Viajera · envía el recibo de un cobro (PDF adjunto) al pasajero desde info@almaviajeraturismo.com.
-// Lo llama el sistema con la sesión del usuario (socio o vendedor activo).
+// Lo llama el sistema con la sesión del usuario (socio, administradora o vendedor activo).
 import { createClient } from "npm:@supabase/supabase-js@2";
 import nodemailer from "npm:nodemailer@6.9.16";
 

@@ -78,3 +78,5 @@ end $function$;
 
 -- Romina pasa a administradora (oficina Centro)
 update public.perfiles set rol = 'admin' where id = 'd7fdb647-6661-442b-b5dc-dacb7872b9e5';
+-- es_vendedor_nombre
+create or replace function public.es_vendedor_nombre(p text) returns boolean language sql stable security definer set search_path to 'public' as $$ select exists (select 1 from public.perfiles where nombre = p and rol in ('vendedor','admin')) $$;
