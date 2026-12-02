@@ -526,6 +526,8 @@ fsub('Para guardar un PDF, elegí «Guardar como PDF» en las opciones de impres
 fsub("function renderFlights(){const isAdmin=window.demoRole==='socio';", "function renderFlights(){const isAdmin=window.demoRole==='socio'&&!window.almaAdmin;")
 fsub("function renderRoleDashboards(){\n const seller=window.demoRole==='vendedor';", "function renderRoleDashboards(){\n const seller=window.demoRole==='vendedor'||!!window.almaAdmin;")
 fsub("'Ingresaste como vendedor':'Ingresaste como socio'", "'Ingresaste como vendedor':(window.almaAdmin?'Ingresaste como administradora':'Ingresaste como socio')")
+# Categoría «Transporte» en gastos y en proveedores
+fsub('<option>Traslados</option>', '<option>Traslados</option><option>Transporte</option>', 0)
 # Control: el código de la app tiene que compilar (evita publicar una página rota)
 import re as _re, shutil as _sh, subprocess as _sp, tempfile as _tf
 _m = _re.search(r'<script type="text/plain" id="almaAppSource">([\s\S]*?)</script>', out)
