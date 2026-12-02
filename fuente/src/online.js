@@ -794,6 +794,30 @@ window.almaComprobantes = {
     } catch (e) { if (w) w.close(); alert('No se pudo abrir el comprobante: ' + e.message); }
   }
 };
+/* Cotizaciones armadas por fuera (PDF, foto, Word, Excel…) adjuntas a un pedido: espacio privado "comprobantes", carpeta pedidos/<id> */
+const ALMA_OFFICE = { doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' };
+window.almaCotAdj = {
+  async subir(oid, file) {
+    const ext = String(file.name.split('.').pop() || '').toLowerCase();
+    const p = ALMA_OFFICE[ext] ? { blob: file, type: ALMA_OFFICE[ext], ext } : await prepareFile(file);
+    const base = String(file.name.replace(/\.[^.]+$/, '')).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.-]+/g, '_').slice(0, 60) || 'cotizacion';
+    const path = 'pedidos/' + oid + '/' + stamp() + '-' + base + '.' + p.ext;
+    await storage('POST', 'object/' + CBUCKET + '/' + path, p.blob, { 'Content-Type': p.type, 'x-upsert': 'true' });
+    return path;
+  },
+  async abrir(path, nombre) {
+    const w = window.open('', '_blank');
+    try {
+      const blob = await (await storage('GET', 'object/authenticated/' + CBUCKET + '/' + path.split('/').map(encodeURIComponent).join('/'))).blob();
+      const url = URL.createObjectURL(blob);
+      if (/^(application\/pdf|image\/)/.test(blob.type)) { if (w) w.location.href = url; else location.href = url; }
+      else { if (w) w.close(); const a = document.createElement('a'); a.href = url; a.download = nombre || path.split('/').pop(); document.body.appendChild(a); a.click(); a.remove(); }
+    } catch (e) { if (w) w.close(); alert('No se pudo abrir la cotización: ' + e.message); }
+  },
+  async borrar(path) { await storage('DELETE', 'object/' + CBUCKET + '/' + path); }
+};
 /* Al eliminar un pasajero (botón de socios): borra todas las fotos de su pasaporte */
 window.almaBorrarDocsPasajero = async pid => {
   try {

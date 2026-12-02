@@ -531,6 +531,9 @@ fsub('<option>Traslados</option>', '<option>Traslados</option><option>Transporte
 # Tablero de Finanzas: «Disponible» suma todas las cuentas, no solo BBVA
 fsub("(bankAccount()?' · BBVA '+money(bank,c):' · BBVA sin configurar')", "' · Cuentas '+money(bank,c)")
 fsub('«Disponible» es efectivo en las dos cajas más el saldo de BBVA', '«Disponible» es efectivo en las dos cajas más el saldo de las cuentas (ver Plata en cuentas)')
+# Pedidos: adjuntar cotización armada por fuera
+fsub('''onclick="newQuoteOption(&quot;'+o.id+'&quot;)">+ Otra opción</button>''', '''onclick="newQuoteOption(&quot;'+o.id+'&quot;)">+ Otra opción</button> <button class="btn ghost tiny" style="margin:6px 0" onclick="almaCotAdjuntar(&quot;'+o.id+'&quot;)">📎 Adjuntar cotización</button>''')
+fsub('''👥 Pasajeros ('+(o.travelers||[]).length+')</button></div>'+optionTag(o)''', '''👥 Pasajeros ('+(o.travelers||[]).length+')</button></div>'+almaCotAdjLista(o)+optionTag(o)''')
 # Control: el código de la app tiene que compilar (evita publicar una página rota)
 import re as _re, shutil as _sh, subprocess as _sp, tempfile as _tf
 _m = _re.search(r'<script type="text/plain" id="almaAppSource">([\s\S]*?)</script>', out)

@@ -27,3 +27,19 @@ window.almaPedFiltrar=v=>{window.almaPedEstado=v||'';const s=$('almaPedFiltro');
  const h=document.querySelector('#pedidos .panelhead h2');if(h)h.textContent=v==='cancelado'?'Pedidos cancelados':'Pedidos de cotización';
  renderOrders()};
 window.almaPedCancelados=()=>almaPedFiltrar(window.almaPedEstado==='cancelado'?'':'cancelado');
+
+/* Cotización armada por fuera: «📎 Adjuntar cotización» sube el archivo al pedido y lo deja listado para abrirlo */
+function almaCotAdjLista(o){const l=o.attachments||[];if(!l.length)return '';
+ return '<div class="alma-adj">'+l.map((a,i)=>'<span><button class="textlink" onclick="almaCotAdjAbrir(&quot;'+o.id+'&quot;,'+i+')">📎 '+esc(a.name)+'</button> <small>'+fmt(String(a.at||'').slice(0,10))+(a.by?' · '+esc(a.by):'')+'</small>'
+  +(window.demoRole==='socio'?' <button class="btn plain tiny" title="Quitar" onclick="almaCotAdjQuitar(&quot;'+o.id+'&quot;,'+i+')">✕</button>':'')+'</span>').join('')+'</div>'}
+window.almaCotAdjuntar=id=>{const o=state.orders.find(x=>x.id===id);if(!o)return;const inp=document.createElement('input');inp.type='file';inp.multiple=true;
+ inp.accept='.pdf,image/*,.doc,.docx,.xls,.xlsx,.ppt,.pptx';
+ inp.onchange=async()=>{const fs=[...inp.files];if(!fs.length)return;notify('Subiendo '+fs.length+' archivo/s…');
+  try{for(const f of fs){const path=await window.almaCotAdj.subir(o.id,f);(o.attachments||=[]).push({path,name:f.name,at:new Date().toISOString(),by:currentDemoOperator()})}
+   const pend=['Pendiente','En preparación'].includes(o.status||'Pendiente');if(pend)o.status='Cotización enviada';
+   save();renderOrders();notify(fs.length>1?'Cotizaciones adjuntadas':'Cotización adjuntada'+(pend?' · el pedido pasó a «Cotización enviada»':''))}
+  catch(e){alert('No se pudo subir: '+e.message);save();renderOrders()}};
+ inp.click()};
+window.almaCotAdjAbrir=(id,i)=>{const a=state.orders.find(x=>x.id===id)?.attachments?.[i];if(a)window.almaCotAdj.abrir(a.path,a.name)};
+window.almaCotAdjQuitar=async(id,i)=>{const o=state.orders.find(x=>x.id===id),a=o?.attachments?.[i];if(!a||!confirm('¿Quitar «'+a.name+'» del pedido?'))return;
+ try{await window.almaCotAdj.borrar(a.path)}catch(e){}o.attachments.splice(i,1);save();renderOrders()};
