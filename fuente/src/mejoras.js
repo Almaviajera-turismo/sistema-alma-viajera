@@ -306,7 +306,15 @@ function almaPorPaxFields(b,amount){const pid=$('almaPor')?.value;if(!pid||!b||!
  const share=Number($('almaPorShare').value||0),antes=almaPagadoPor(b,pid);
  return {forPassengerId:pid,forPassengerName:almaPax(pid)?.name||'',forPaxCount:almaViajeros(b).length,forShare:share,forPaidBefore:antes,forBalanceAfter:Math.max(0,Math.round((share-antes-amount)*100)/100)}}
 function almaReciboPasajero(p,snap){return p.forPassengerId?esc(p.forPassengerName)+(p.forPassengerName!==snap.client?' <small>(reserva a nombre de '+esc(snap.client)+')</small>':''):esc(snap.client)}
-function almaReciboMontos(p,snap,extended,orig){if(!p.forPassengerId)return orig;const c=snap.currency;
+// Vencimientos en el recibo: si queda saldo y la reserva (o la salida) tiene fecha, se informa al pasajero
+function almaReciboVenc(p,snap){const saldo=p.forPassengerId?Number(p.forBalanceAfter||0):Number(snap.balanceAfter||0);if(!(saldo>0.005))return '';
+ const b=findBooking(p.bookingId);if(!b)return '';const g=b.kind==='grupal'?findGroup(b.groupId):null;
+ const dep=Number(b.depositAmount||0),pagado=Number(snap.paidBefore||0)+Number(p.amount||0),out=[];
+ if(b.depositDueDate&&dep>0&&pagado<dep-0.005)out.push('<div class="receipt-line"><b>VENCIMIENTO DE LA SEÑA:</b><br><b>'+fmt(b.depositDueDate)+'</b> · resta '+money(dep-pagado,snap.currency)+'</div>');
+ const vs=b.balanceDueDate||g?.balanceDueDate;if(vs)out.push('<div class="receipt-line"><b>VENCIMIENTO DEL SALDO:</b><br><b>'+fmt(vs)+'</b></div>');
+ return out.join('')}
+function almaReciboMontos(p,snap,extended,orig){return almaReciboMontos0(p,snap,extended,orig)+almaReciboVenc(p,snap)}
+function almaReciboMontos0(p,snap,extended,orig){if(!p.forPassengerId)return orig;const c=snap.currency;
  return '<div class="receipt-line"><b>PAGO A CUENTA DE:</b><br><b>'+esc(p.forPassengerName)+'</b> (1 de '+p.forPaxCount+' pasajeros)</div>'
   +'<div class="receipt-line"><b>PARTE DEL PASAJERO:</b><br>'+money(p.forShare,c)+'</div>'
   +'<div class="receipt-line"><b>PAGOS ANTERIORES DEL PASAJERO:</b><br>'+money(p.forPaidBefore,c)+'</div>'
