@@ -286,6 +286,14 @@ function buildUI() {
   let raf = 0;
   form.addEventListener('input', e => { if (e.target.type === 'file') return; dirty = true; cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); });
   form.addEventListener('submit', e => e.preventDefault());
+  // Fechas encadenadas: «Hasta» y el regreso del aéreo no pueden ser antes de la salida, y el calendario abre en ese mes
+  for (const [ini, fin] of [['desde', 'hasta'], ['iFecha', 'rFecha']]) {
+    const A = form.elements[ini], B = form.elements[fin];
+    if (!A || !B) continue;
+    const sync = () => { B.min = A.value || ''; if (A.value && (!B.value || B.value < A.value)) { B.value = A.value; B.dispatchEvent(new Event('input', { bubbles: true })); } };
+    A.addEventListener('change', sync);
+    B.addEventListener('focus', () => { B.min = A.value || ''; });
+  }
   for (const k of ['destino', 'hotel']) {
     const inp = form.elements['foto' + k[0].toUpperCase() + k.slice(1)];
     inp.addEventListener('change', async () => {
