@@ -229,4 +229,6 @@ body[data-role="socio"] .alma-nav-vend { display: none !important; }
 .alma-cal-d.venc .pt{background:#b13c1c}
 .alma-cal-dia{margin-top:12px}.alma-cal-dh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
 @media (max-width:700px){.alma-cal-d{min-height:46px;align-items:center;padding:3px 2px}.alma-cal-d .t,.alma-cal-d .mas{display:none}.alma-cal-d .pt{display:block;position:static;margin-top:2px}.alma-cal-g{gap:3px}}
+
+.alma-mini{width:100%;border-collapse:collapse;font-size:13px}.alma-mini td{padding:5px 8px;border-top:1px solid #eee;white-space:nowrap}.alma-mini td:nth-child(2){white-space:normal;width:60%}
 </style>

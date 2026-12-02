@@ -528,6 +528,9 @@ fsub("function renderRoleDashboards(){\n const seller=window.demoRole==='vendedo
 fsub("'Ingresaste como vendedor':'Ingresaste como socio'", "'Ingresaste como vendedor':(window.almaAdmin?'Ingresaste como administradora':'Ingresaste como socio')")
 # Categoría «Transporte» en gastos y en proveedores
 fsub('<option>Traslados</option>', '<option>Traslados</option><option>Transporte</option>', 0)
+# Tablero de Finanzas: «Disponible» suma todas las cuentas, no solo BBVA
+fsub("(bankAccount()?' · BBVA '+money(bank,c):' · BBVA sin configurar')", "' · Cuentas '+money(bank,c)")
+fsub('«Disponible» es efectivo en las dos cajas más el saldo de BBVA', '«Disponible» es efectivo en las dos cajas más el saldo de las cuentas (ver Plata en cuentas)')
 # Control: el código de la app tiene que compilar (evita publicar una página rota)
 import re as _re, shutil as _sh, subprocess as _sp, tempfile as _tf
 _m = _re.search(r'<script type="text/plain" id="almaAppSource">([\s\S]*?)</script>', out)

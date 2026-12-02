@@ -1120,6 +1120,59 @@ function almaFijarCaja(form,sync){const mc=almaMiCaja(),f=$(form);if(!mc||!f)ret
 for(const [fn,form,sync] of [['openCashOpening','cashOpenForm','syncOpening'],['openCashClosing','cashCloseForm','syncClosing'],['openCashMovement','cashMovementForm',''],['openPayment','paymentForm','']]){
  const o=window[fn];if(typeof o==='function')window[fn]=(...a)=>{const r=o(...a);almaFijarCaja(form,sync);return r}}
 
+/* ---------- Finanzas · Plata en cuentas: saldo de cada cuenta (BBVA, Mercado Pago, cuentas de socios, Caja Grupostur…)
+   armado con los cobros que entraron a esa cuenta y los pagos a proveedores que salieron de ella, más el saldo inicial. ---------- */
+function almaCtaNombre(dest,det,cur){dest=String(dest||'').trim();det=String(det||'').trim();
+ if(!dest)return 'Sin cuenta indicada';if(dest==='Otro')return det||'Otra cuenta';if(dest==='Cuenta personal de un socio')return 'Cuenta de '+(det||'un socio');return dest}
+function almaCtaRows(){const out=[];
+ for(const p of state.payments){if(p.method==='Efectivo'||String(p.destination||'').startsWith('Caja oficina'))continue;const b=findBooking(p.bookingId),c=p.payCurrency||(b?cur(b):(p.snapshot?.currency||'USD')),v=p.payCurrency?Number(p.payAmount):Number(p.amount);
+  const cta=almaCtaNombre(p.destination,p.destinationDetail),det=(p.snapshot?.client||b?.client||'Pasajero')+' · '+p.number;
+  out.push({cta,date:p.creditedDate||p.date,currency:c,amount:v,detail:'Cobro · '+det,method:p.method});
+  if(p.voidedAt)out.push({cta,date:String(p.voidedAt).slice(0,10),currency:c,amount:-v,detail:'Anulación · '+det,method:p.method})}
+ for(const p of state.supplierPayments){if(p.method==='Efectivo')continue;const e=state.expenses.find(e=>e.id===p.expenseId);
+  out.push({cta:almaCtaNombre(p.source,p.sourceDetail),date:p.date,currency:e?.currency||'USD',amount:-Number(p.amount),detail:'Pago a '+(e?.provider||'proveedor')+(e?.concept?' · '+e.concept:''),method:p.method})}
+ for(const m of state.cashMovements){const dep=m.category==='Depósito bancario',ext=m.category==='Extracción bancaria';
+  if(m.method==='Efectivo'&&(dep||ext))out.push({cta:m.currency==='USD'?'BBVA dólares (agencia)':'BBVA pesos (agencia)',date:m.date,currency:m.currency,amount:(dep?1:-1)*Number(m.amount),detail:(dep?'Depósito desde caja ':'Extracción hacia caja ')+cashboxName(m.cashbox),method:'Efectivo'});
+  else if(m.method!=='Efectivo')out.push({cta:almaCtaNombre(m.destination||m.source,m.destinationDetail),date:m.date,currency:m.currency,amount:Number(m.amount)*(m.type==='ingreso'?1:-1),detail:m.category+(m.reference?' · '+m.reference:''),method:m.method})}
+ return out.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))}
+function almaCtaIni(n){return (state.bankAccounts||[]).find(a=>a.name===n)}
+function almaCtas(){const rows=almaCtaRows(),m=new Map();
+ const get=n=>{if(!m.has(n)){const a=almaCtaIni(n);m.set(n,{name:n,ini:a,since:a?.since||'',USD:Number(a?.opening?.USD||0),ARS:Number(a?.opening?.ARS||0),rows:[]})}return m.get(n)};
+ for(const a of state.bankAccounts||[])if(a.name&&a.name!=='BBVA')get(a.name);
+ for(const r of rows){const k=get(r.cta);if(k.since&&String(r.date||'')<k.since)continue;k[r.currency==='ARS'?'ARS':'USD']+=r.amount;k.rows.push(r)}
+ const orden=n=>n==='Sin cuenta indicada'?9:n.startsWith('BBVA')?0:n.startsWith('Mercado')?1:n.startsWith('Caja')?2:5;
+ return [...m.values()].sort((a,b)=>orden(a.name)-orden(b.name)||a.name.localeCompare(b.name))}
+function almaCtasTotal(c){return almaCtas().reduce((n,k)=>n+k[c],0)}
+// El tablero de Finanzas suma todas las cuentas (antes solo BBVA)
+bankAccount=()=>({name:'Cuentas',opening:{},since:''});
+bankBalance=c=>almaCtasTotal(c);
+let almaCtaAbierta='';
+function almaCtasRender(){const box=$('almaCtasBody');if(!box)return;const ks=almaCtas();
+ const cash=c=>cashBalance('centro',c)+cashBalance('policlinico',c),tot=c=>ks.reduce((n,k)=>n+k[c],0);
+ const col=(v,c)=>'<span style="white-space:nowrap;color:'+(v<-0.005?'#aa431d':v>0.005?'#1f4d36':'#888')+'">'+money(v,c)+'</span>';
+ let h='<div class="finance-tiles">'+['USD','ARS'].map(c=>'<div><small>'+(c==='USD'?'Dólares':'Pesos')+' · total disponible</small><strong>'+money(cash(c)+tot(c),c)+'</strong><small>En cuentas '+money(tot(c),c)+' · Efectivo en cajas '+money(cash(c),c)+'</small></div>').join('')+'</div>';
+ h+='<div class="tablewrap"><table><thead><tr><th>Cuenta</th><th>Dólares</th><th>Pesos</th><th>Desde</th><th></th></tr></thead><tbody>';
+ for(const k of ks){const id=encodeURIComponent(k.name).replace(/'/g,'%27');
+  h+='<tr><td><b>'+esc(k.name)+'</b><div class="sub">'+k.rows.length+' movimiento/s'+(k.name==='Sin cuenta indicada'?' · cobros o pagos que no dicen a qué cuenta fueron':'')+'</div></td><td>'+col(k.USD,'USD')+'</td><td>'+col(k.ARS,'ARS')+'</td><td class="sub">'+(k.ini?('Saldo inicial '+(k.ini.opening?.USD?money(k.ini.opening.USD,'USD')+' ':'')+(k.ini.opening?.ARS?money(k.ini.opening.ARS,'ARS')+' ':'')+'al '+fmt(k.since)):'Sin saldo inicial')+'</td>'
+   +'<td style="white-space:nowrap"><button class="btn plain tiny" type="button" onclick="almaCtaVer(\''+id+'\')">'+(almaCtaAbierta===k.name?'Ocultar':'Movimientos')+'</button>'+(k.name!=='Sin cuenta indicada'?'<button class="btn ghost tiny" type="button" onclick="almaCtaSaldo(\''+id+'\')">Saldo inicial</button>':'')+'</td></tr>';
+  if(almaCtaAbierta===k.name)h+='<tr><td colspan="5" style="background:#faf8fd">'+(k.rows.length?'<table class="alma-mini"><tbody>'+k.rows.slice(0,80).map(r=>'<tr><td>'+fmt(r.date)+'</td><td>'+esc(r.detail)+'</td><td>'+esc(r.method||'')+'</td><td style="text-align:right">'+col(r.amount,r.currency)+'</td></tr>').join('')+'</tbody></table>':'<p class="empty">Sin movimientos desde el saldo inicial.</p>')+'</td></tr>'}
+ h+='<tr style="background:#f4f1fa"><td><b>Total en cuentas</b></td><td><b>'+col(tot('USD'),'USD')+'</b></td><td><b>'+col(tot('ARS'),'ARS')+'</b></td><td></td><td></td></tr>';
+ h+='<tr><td><b>Efectivo en cajas</b><div class="sub">Centro + Gaona, según apertura y movimientos</div></td><td>'+col(cash('USD'),'USD')+'</td><td>'+col(cash('ARS'),'ARS')+'</td><td></td><td></td></tr></tbody></table></div>';
+ if(!ks.length)h+='<p class="empty">Todavía no hay cobros ni pagos por transferencia.</p>';
+ box.innerHTML=h}
+window.almaCtaVer=id=>{const n=decodeURIComponent(id);almaCtaAbierta=almaCtaAbierta===n?'':n;almaCtasRender()};
+window.almaCtaSaldo=id=>{if(window.demoRole!=='socio'||window.almaAdmin)return;const n=decodeURIComponent(id),a=almaCtaIni(n);
+ const usd=prompt('Saldo de «'+n+'» en DÓLARES al día de inicio (0 si no tiene):',a?.opening?.USD??0);if(usd===null)return;
+ const ars=prompt('Saldo de «'+n+'» en PESOS al día de inicio (0 si no tiene):',a?.opening?.ARS??0);if(ars===null)return;
+ const since=prompt('¿A qué fecha corresponde ese saldo? (AAAA-MM-DD). Se suman los movimientos desde ese día inclusive.',a?.since||today());if(since===null)return;
+ const u=parseMoneyInput(usd),r=parseMoneyInput(ars);if(!Number.isFinite(u)||!Number.isFinite(r)||!/^\d{4}-\d{2}-\d{2}$/.test(since))return alert('Revisá los importes y la fecha (AAAA-MM-DD).');
+ if(a){a.opening={ARS:r,USD:u};a.since=since}else state.bankAccounts.push({id:uid(),name:n,opening:{ARS:r,USD:u},since});save();render();notify('Saldo inicial de '+n+' guardado')};
+{const sec=$('tesoreria'),fd=$('financeDashboard');if(sec&&fd&&!$('almaCtasPanel')){const d=document.createElement('div');d.className='panel';d.id='almaCtasPanel';
+ d.innerHTML='<div class="panelhead"><h2>💳 Plata en cuentas y en caja</h2><div class="actionset"><button class="btn ghost tiny" type="button" onclick="bankCashMove(\'deposito\')">Depositar efectivo en BBVA</button><button class="btn ghost tiny" type="button" onclick="bankCashMove(\'extraccion\')">Extraer de BBVA</button></div></div>'
+  +'<p class="hint">Cada cuenta suma los cobros que entraron ahí y resta los pagos a proveedores que salieron de ahí. Cargá el <b>Saldo inicial</b> de cada cuenta (lo que figuraba en el home banking ese día) para que el número coincida con el real.</p><div id="almaCtasBody"></div>';
+ fd.after(d)}
+ const bp=$('bankPanel');if(bp)bp.style.display='none'}
+{const o=render;render=(...a)=>{const r=o(...a);try{almaCtasRender()}catch(e){console.error(e)}return r}}
 /* ---------- Rol «admin» (Romina): edita todo como un socio, pero sin Finanzas ---------- */
 window.almaFin=()=>window.demoRole==='socio'&&!window.almaAdmin;
 const ALMA_FIN_PAGES=['tesoreria','caja','proveedores','informes','bitacora','vendedores'];
