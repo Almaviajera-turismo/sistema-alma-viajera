@@ -2,10 +2,15 @@
    («Sueldos y honorarios») en la caja (efectivo) o desde una cuenta (transferencia), y arma el recibo
    para que el empleado firme que recibió la plata (original y duplicado en una hoja A4, imprimible o PDF).
    Cada sueldo es un movimiento de caja con datos extra: employee, period, lines, salaryNo, source.
+   «🤝 Retiros de socios» usa lo mismo: movimiento tipo «retiro» (categoría «Retiro de socios») con withdrawNo y su recibo.
    Va dentro del script principal (build.py): usa state, save, render, LOGO, money, fmt, esc… */
-const ALMA_SUELDO_CAT='Sueldos y honorarios';
-function almaSueldos(){return state.cashMovements.filter(m=>m.salaryNo).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.salaryNo).localeCompare(String(a.salaryNo)))}
-function almaSueldoNro(){const n=state.cashMovements.reduce((mx,m)=>Math.max(mx,Number(String(m.salaryNo||'').replace(/\D/g,''))||0),0);return 'RS-'+String(n+1).padStart(6,'0')}
+const ALMA_RS={
+ sueldo:{key:'salaryNo',pref:'RS-',type:'gasto',cat:'Sueldos y honorarios',tit:'💵 Pagar sueldo',quien:'Empleado',btn:'Registrar pago y ver recibo',recTit:'RECIBO DE PAGO DE SUELDO',concepto:p=>'sueldo correspondiente a '+almaMesTxt(p),firma:'Firma del empleado',copia:'PARA EL EMPLEADO',ref:'Sueldo ',pie:'Comprobante interno de pago. No reemplaza el recibo de haberes que emite el estudio contable para el personal registrado.'},
+ retiro:{key:'withdrawNo',pref:'RR-',type:'retiro',cat:'Retiro de socios',tit:'🤝 Registrar retiro de socio',quien:'Socio',btn:'Registrar retiro y ver recibo',recTit:'RECIBO DE RETIRO DE SOCIO',concepto:p=>'retiro a cuenta de utilidades de '+almaMesTxt(p),firma:'Firma del socio',copia:'PARA EL SOCIO',ref:'Retiro ',pie:'Comprobante interno de retiro de socio a cuenta de utilidades.'}};
+let almaRSKind='sueldo';
+const almaRSDe=m=>m.withdrawNo?'retiro':'sueldo';
+function almaSueldos(k='sueldo'){const key=ALMA_RS[k].key;return state.cashMovements.filter(m=>m[key]).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b[key]).localeCompare(String(a[key])))}
+function almaSueldoNro(k='sueldo'){const c=ALMA_RS[k];const n=state.cashMovements.reduce((mx,m)=>Math.max(mx,Number(String(m[c.key]||'').replace(/\D/g,''))||0),0);return c.pref+String(n+1).padStart(6,'0')}
 function almaMesTxt(p){if(!/^\d{4}-\d{2}$/.test(String(p||'')))return String(p||'');const [y,m]=p.split('-').map(Number);return ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'][m-1]+' de '+y}
 // Número en letras (para el «la suma de …»)
 function almaLetras(n){n=Math.floor(Math.abs(n));if(n===0)return 'cero';
@@ -24,29 +29,29 @@ function almaMontoLetras(v,c){const ent=Math.floor(Math.abs(v)+1e-9),cent=Math.r
 (function(){
  if(document.getElementById('almaSueldoDialog'))return;
  const d=document.createElement('dialog');d.className='dialog';d.id='almaSueldoDialog';
- d.innerHTML='<form id="almaSueldoForm" method="dialog"><div class="modalhead"><h2>💵 Pagar sueldo</h2><button class="btn ghost tiny" type="button" onclick="closeDialog(&quot;almaSueldoDialog&quot;)">← Volver</button></div>'
+ d.innerHTML='<form id="almaSueldoForm" method="dialog"><div class="modalhead"><h2 id="almaRSTit">💵 Pagar sueldo</h2><button class="btn ghost tiny" type="button" onclick="closeDialog(&quot;almaSueldoDialog&quot;)">← Volver</button></div>'
   +'<div class="modalbody"><div class="formgrid">'
-  +'<label class="field">Empleado<input name="employee" list="almaSueldoEquipo" required placeholder="Nombre y apellido"><datalist id="almaSueldoEquipo"></datalist></label>'
-  +'<label class="field">Mes que se paga<input name="period" type="month" required></label>'
+  +'<label class="field"><span id="almaRSQuien">Empleado</span><input name="employee" list="almaSueldoEquipo" required placeholder="Nombre y apellido"><datalist id="almaSueldoEquipo"></datalist></label>'
+  +'<label class="field"><span id="almaRSMes">Mes que se paga</span><input name="period" type="month" required></label>'
   +'<label class="field">Fecha de pago<input name="date" type="date" required></label>'
   +'<label class="field">Moneda<select name="currency"><option value="ARS">Pesos (ARS)</option><option value="USD">Dólares (USD)</option></select></label>'
-  +'<div class="field full"><b>Detalle</b></div>'
-  +'<label class="field">Sueldo<input name="l_sueldo" type="number" min="0" step="0.01" placeholder="0" oninput="almaSueldoTotal()"></label>'
-  +'<label class="field">Comisiones<input name="l_comis" type="number" min="0" step="0.01" placeholder="0" oninput="almaSueldoTotal()"></label>'
-  +'<label class="field">Otro concepto (premio, viáticos…)<input name="l_otroTxt" placeholder="Concepto"></label>'
-  +'<label class="field">Importe del otro concepto<input name="l_otro" type="number" min="0" step="0.01" placeholder="0" oninput="almaSueldoTotal()"></label>'
-  +'<label class="field">Se descuenta (adelantos, faltas…)<input name="l_descTxt" placeholder="Concepto del descuento"></label>'
-  +'<label class="field">Importe a descontar<input name="l_desc" type="number" min="0" step="0.01" placeholder="0" oninput="almaSueldoTotal()"></label>'
+  +'<div class="field full alma-rs-s"><b>Detalle</b></div>'
+  +'<label class="field"><span id="almaRSImp">Sueldo</span><input name="l_sueldo" type="number" min="0" step="0.01" placeholder="0" oninput="almaSueldoTotal()"></label>'
+  +'<label class="field alma-rs-s">Comisiones<input name="l_comis" type="number" min="0" step="0.01" placeholder="0" oninput="almaSueldoTotal()"></label>'
+  +'<label class="field alma-rs-s">Otro concepto (premio, viáticos…)<input name="l_otroTxt" placeholder="Concepto"></label>'
+  +'<label class="field alma-rs-s">Importe del otro concepto<input name="l_otro" type="number" min="0" step="0.01" placeholder="0" oninput="almaSueldoTotal()"></label>'
+  +'<label class="field alma-rs-s">Se descuenta (adelantos, faltas…)<input name="l_descTxt" placeholder="Concepto del descuento"></label>'
+  +'<label class="field alma-rs-s">Importe a descontar<input name="l_desc" type="number" min="0" step="0.01" placeholder="0" oninput="almaSueldoTotal()"></label>'
   +'<div class="field full"><div id="almaSueldoTot" style="font-size:18px;font-weight:700;color:#3b2f7a"></div></div>'
   +'<label class="field">¿Cómo se paga?<select name="method" onchange="almaSueldoMedio()"><option value="Efectivo">Efectivo de la caja</option><option value="Transferencia">Transferencia desde una cuenta</option></select></label>'
   +'<label class="field" id="almaSueldoCajaF">Caja<select name="cashbox"><option value="centro">Centro</option><option value="policlinico">Gaona</option></select></label>'
   +'<label class="field" id="almaSueldoCtaF" style="display:none">Cuenta desde la que se transfiere<input name="source" list="almaSueldoCtas" placeholder="Ej.: BBVA pesos (agencia)"><datalist id="almaSueldoCtas"></datalist></label>'
   +'<label class="field full">Observaciones<input name="notes" placeholder="Opcional"></label>'
-  +'</div><p class="hint">Se registra como gasto «Sueldos y honorarios». En efectivo, sale de la caja (tiene que estar abierta hoy); por transferencia, se resta de la cuenta en «Plata en cuentas». Después se abre el recibo para imprimir y que el empleado firme.</p></div>'
-  +'<div class="modalfoot"><button class="btn ghost" type="button" onclick="closeDialog(&quot;almaSueldoDialog&quot;)">Cancelar</button><button class="btn" type="submit">Registrar pago y ver recibo</button></div></form>';
+  +'</div><p class="hint" id="almaRSHint"></p></div>'
+  +'<div class="modalfoot"><button class="btn ghost" type="button" onclick="closeDialog(&quot;almaSueldoDialog&quot;)">Cancelar</button><button class="btn" type="submit" id="almaRSBtn">Registrar pago y ver recibo</button></div></form>';
  document.body.appendChild(d);
  const r=document.createElement('dialog');r.className='dialog';r.id='almaSueldoRecDialog';
- r.innerHTML='<div class="modalhead"><h2>Recibo de sueldo</h2><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn tiny" type="button" onclick="almaSueldoImprimir()">🖨 Imprimir</button><button class="btn ghost tiny" type="button" onclick="almaSueldoPdf()">⬇ PDF</button><button class="btn ghost tiny" type="button" onclick="closeDialog(&quot;almaSueldoRecDialog&quot;)">← Volver</button></div></div><div class="modalbody"><div style="overflow:auto"><div id="almaSueldoPaper"></div></div></div>';
+ r.innerHTML='<div class="modalhead"><h2 id="almaRSRecTit">Recibo de sueldo</h2><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn tiny" type="button" onclick="almaSueldoImprimir()">🖨 Imprimir</button><button class="btn ghost tiny" type="button" onclick="almaSueldoPdf()">⬇ PDF</button><button class="btn ghost tiny" type="button" onclick="closeDialog(&quot;almaSueldoRecDialog&quot;)">← Volver</button></div></div><div class="modalbody"><div style="overflow:auto"><div id="almaSueldoPaper"></div></div></div>';
  document.body.appendChild(r);
  document.getElementById('almaSueldoForm').addEventListener('submit',e=>{e.preventDefault();almaSueldoGuardar(e.target)});
 })();
@@ -77,38 +82,42 @@ const ALMA_RS_CSS=`
 window.almaSueldoTotal=()=>{const f=$('almaSueldoForm'),v=k=>Number(f.elements[k].value||0);
  const t=v('l_sueldo')+v('l_comis')+v('l_otro')-v('l_desc');$('almaSueldoTot').textContent='Total a pagar: '+money(t,f.elements.currency.value);return t};
 window.almaSueldoMedio=()=>{const f=$('almaSueldoForm'),ef=f.elements.method.value==='Efectivo';$('almaSueldoCajaF').style.display=ef?'':'none';$('almaSueldoCtaF').style.display=ef?'none':''};
-window.almaPagarSueldo=async()=>{if(window.demoRole!=='socio'||window.almaAdmin)return alert('Los sueldos los registra un socio.');
- const f=$('almaSueldoForm');f.reset();const h=today();f.elements.date.value=h;{const d=new Date(h+'T12:00:00');if(d.getDate()<=15)d.setMonth(d.getMonth()-1);f.elements.period.value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}f.elements.currency.value='ARS';
+window.almaPagarSueldo=async(k='sueldo')=>{if(window.demoRole!=='socio'||window.almaAdmin)return alert('Esto lo registra un socio.');almaRSKind=k;const C=ALMA_RS[k],ret=k==='retiro';
+ const f=$('almaSueldoForm');f.reset();
+ $('almaRSTit').textContent=C.tit;$('almaRSQuien').textContent=C.quien;$('almaRSMes').textContent=ret?'A cuenta de utilidades del mes':'Mes que se paga';$('almaRSImp').textContent=ret?'Importe del retiro':'Sueldo';$('almaRSBtn').textContent=C.btn;
+ f.querySelectorAll('.alma-rs-s').forEach(e=>e.style.display=ret?'none':'');
+ $('almaRSHint').textContent=ret?'Se registra como «Retiro de socios». En efectivo, sale de la caja (tiene que estar abierta hoy); por transferencia, se resta de la cuenta en «Plata en cuentas». Después se abre el recibo para que el socio firme.':'Se registra como gasto «Sueldos y honorarios». En efectivo, sale de la caja (tiene que estar abierta hoy); por transferencia, se resta de la cuenta en «Plata en cuentas». Después se abre el recibo para imprimir y que el empleado firme.';const h=today();f.elements.date.value=h;{const d=new Date(h+'T12:00:00');if(d.getDate()<=15)d.setMonth(d.getMonth()-1);f.elements.period.value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}f.elements.currency.value='ARS';
  try{const eq=ALMA_EQUIPO.length?ALMA_EQUIPO:(window.almaTareas?await window.almaTareas.equipo():[]);
-  $('almaSueldoEquipo').innerHTML=(eq||[]).filter(p=>p.rol!=='socio').map(p=>'<option value="'+esc(p.nombre)+'">').join('')}catch(e){}
+  $('almaSueldoEquipo').innerHTML=(eq||[]).filter(p=>ret?p.rol==='socio':p.rol!=='socio').map(p=>'<option value="'+esc(p.nombre)+'">').join('')}catch(e){}
  try{$('almaSueldoCtas').innerHTML=almaCtas().map(k=>k.name).filter(n=>n!=='Sin cuenta indicada').map(n=>'<option value="'+esc(n)+'">').join('')}catch(e){}
  f.elements.currency.onchange=almaSueldoTotal;almaSueldoMedio();almaSueldoTotal();openDlg('almaSueldoDialog')};
-function almaSueldoGuardar(f){const x=formData(f),n=k=>Number(x[k]||0);
- const lines=[];if(n('l_sueldo')>0)lines.push({c:'Sueldo de '+almaMesTxt(x.period),v:n('l_sueldo')});if(n('l_comis')>0)lines.push({c:'Comisiones',v:n('l_comis')});
- if(n('l_otro')>0)lines.push({c:String(x.l_otroTxt||'Otro concepto').trim()||'Otro concepto',v:n('l_otro')});if(n('l_desc')>0)lines.push({c:'Descuento: '+(String(x.l_descTxt||'adelanto').trim()||'adelanto'),v:-n('l_desc')});
+function almaSueldoGuardar(f){const x=formData(f),n=k=>Number(x[k]||0),K=almaRSKind,C=ALMA_RS[K],ret=K==='retiro';
+ const lines=[];if(ret){if(n('l_sueldo')>0)lines.push({c:'Retiro a cuenta de utilidades de '+almaMesTxt(x.period),v:n('l_sueldo')})}else{if(n('l_sueldo')>0)lines.push({c:'Sueldo de '+almaMesTxt(x.period),v:n('l_sueldo')});if(n('l_comis')>0)lines.push({c:'Comisiones',v:n('l_comis')});
+ if(n('l_otro')>0)lines.push({c:String(x.l_otroTxt||'Otro concepto').trim()||'Otro concepto',v:n('l_otro')});if(n('l_desc')>0)lines.push({c:'Descuento: '+(String(x.l_descTxt||'adelanto').trim()||'adelanto'),v:-n('l_desc')})}
  const total=Math.round(lines.reduce((s,l)=>s+l.v,0)*100)/100,emp=String(x.employee||'').trim();
- if(!emp)return alert('Indicá el empleado.');if(!/^\d{4}-\d{2}$/.test(x.period||''))return alert('Indicá el mes que se paga.');if(!(total>0))return alert('El total a pagar tiene que ser mayor a cero.');
+ if(!emp)return alert('Indicá '+(ret?'el socio':'el empleado')+'.');if(!/^\d{4}-\d{2}$/.test(x.period||''))return alert('Indicá el mes que se paga.');if(!(total>0))return alert('El total a pagar tiene que ser mayor a cero.');
  const ef=x.method==='Efectivo',cashbox=ef?x.cashbox:'centro',src=String(x.source||'').trim();
  if(!ef&&!src)return alert('Indicá desde qué cuenta se transfiere.');
  if(ef){if(!requireCashOpen(cashbox,x.date))return;if(cashBalance(cashbox,x.currency)+.001<total)return alert('No hay suficiente efectivo registrado en la caja de '+cashboxName(cashbox)+' ('+money(cashBalance(cashbox,x.currency),x.currency)+').')}
- if(!confirm('Registrar el pago del sueldo de '+emp+' ('+almaMesTxt(x.period)+') por '+money(total,x.currency)+(ef?' en efectivo de la caja '+cashboxName(cashbox):' por transferencia desde '+src)+'?'))return;
- const m={id:uid(),cashbox,type:'gasto',category:ALMA_SUELDO_CAT,currency:x.currency,amount:total,date:x.date,method:ef?'Efectivo':'Transferencia',
-  reference:'Sueldo '+almaMesTxt(x.period)+' · '+emp,notes:String(x.notes||''),recordedBy:currentDemoOperator(),recordedAt:new Date().toISOString(),
-  salaryNo:almaSueldoNro(),employee:emp,period:x.period,lines,...(ef?{}:{source:src})};
- state.cashMovements.unshift(m);audit('Pago de sueldo','Caja',m.salaryNo+' · '+emp+' · '+almaMesTxt(x.period)+' · '+money(total,x.currency)+' · '+m.method);
- save();closeDialog('almaSueldoDialog');render();notify('Sueldo registrado · '+m.salaryNo);almaSueldoRecibo(m.id)}
+ if(!confirm((ret?'Registrar el retiro de '+emp+' (a cuenta de utilidades de ':'Registrar el pago del sueldo de '+emp+' (')+almaMesTxt(x.period)+') por '+money(total,x.currency)+(ef?' en efectivo de la caja '+cashboxName(cashbox):' por transferencia desde '+src)+'?'))return;
+ const m={id:uid(),cashbox,type:C.type,category:C.cat,currency:x.currency,amount:total,date:x.date,method:ef?'Efectivo':'Transferencia',
+  reference:C.ref+almaMesTxt(x.period)+' · '+emp,notes:String(x.notes||''),recordedBy:currentDemoOperator(),recordedAt:new Date().toISOString(),
+  [C.key]:almaSueldoNro(K),employee:emp,period:x.period,lines,...(ef?{}:{source:src})};
+ state.cashMovements.unshift(m);audit(ret?'Retiro de socio':'Pago de sueldo','Caja',m[C.key]+' · '+emp+' · '+almaMesTxt(x.period)+' · '+money(total,x.currency)+' · '+m.method);
+ save();closeDialog('almaSueldoDialog');render();notify((ret?'Retiro registrado · ':'Sueldo registrado · ')+m[C.key]);almaSueldoRecibo(m.id)}
 let almaRSId=null;
-function almaSueldoCopia(m,tag){const c=m.currency,firma=(window.ALMA_FIRMAS||{})[m.recordedBy];
- return '<div class="copia"><div class="tag">'+tag+'</div><div class="hd"><img src="'+LOGO+'" alt="Alma Viajera Turismo"><div class="t"><b>RECIBO DE PAGO DE SUELDO</b><span>N.º '+esc(m.salaryNo)+' · '+fmt(m.date)+'</span></div></div>'
-  +'<div class="txt">Recibí de <b>Alma Viajera Turismo</b> la suma de <b>'+money(m.amount,c)+'</b> ('+esc(almaMontoLetras(m.amount,c))+') en concepto de <b>sueldo correspondiente a '+esc(almaMesTxt(m.period))+'</b>, según el siguiente detalle:</div>'
+function almaSueldoCopia(m,tag){const c=m.currency,firma=(window.ALMA_FIRMAS||{})[m.recordedBy],C=ALMA_RS[almaRSDe(m)],no=m[C.key];
+ return '<div class="copia"><div class="tag">'+tag+'</div><div class="hd"><img src="'+LOGO+'" alt="Alma Viajera Turismo"><div class="t"><b>'+C.recTit+'</b><span>N.º '+esc(no)+' · '+fmt(m.date)+'</span></div></div>'
+  +'<div class="txt">Recibí de <b>Alma Viajera Turismo</b> la suma de <b>'+money(m.amount,c)+'</b> ('+esc(almaMontoLetras(m.amount,c))+') en concepto de <b>'+esc(C.concepto(m.period))+'</b>, según el siguiente detalle:</div>'
   +'<table><tbody>'+(m.lines||[]).map(l=>'<tr><td>'+esc(l.c)+'</td><td>'+(l.v<0?'− ':'')+money(Math.abs(l.v),c)+'</td></tr>').join('')+'<tr class="tot"><td>TOTAL RECIBIDO</td><td>'+money(m.amount,c)+'</td></tr></tbody></table>'
   +'<div class="medio">Forma de pago: <b>'+(m.method==='Efectivo'?'efectivo (caja '+esc(cashboxName(m.cashbox))+')':'transferencia'+(m.source?' desde '+esc(m.source):''))+'</b>'+(m.notes?' · '+esc(m.notes):'')+'</div>'
   +'<div class="firmas"><div>'+(firma?'<img src="'+firma+'" alt="">':'<div class="vacio"></div>')+'<div class="ln">Entregó: '+esc(m.recordedBy||'')+'<br>por Alma Viajera Turismo</div></div>'
-  +'<div><div class="vacio"></div><div class="ln">Firma del empleado</div></div><div><div class="vacio"></div><div class="ln">Aclaración: '+esc(m.employee)+'<br>DNI: ............................</div></div></div>'
-  +'<div class="pie">Comprobante interno de pago. No reemplaza el recibo de haberes que emite el estudio contable para el personal registrado.</div></div>'}
+  +'<div><div class="vacio"></div><div class="ln">'+C.firma+'</div></div><div><div class="vacio"></div><div class="ln">Aclaración: '+esc(m.employee)+'<br>DNI: ............................</div></div></div>'
+  +'<div class="pie">'+C.pie+'</div></div>'}
 window.almaSueldoRecibo=async id=>{const m=state.cashMovements.find(x=>x.id===id);if(!m)return;almaRSId=id;
  try{if(!window.ALMA_FIRMAS&&window.almaFirmas)await window.almaFirmas.cargar()}catch(e){}
- $('almaSueldoPaper').innerHTML='<div class="alma-rs" id="almaRSDoc">'+almaSueldoCopia(m,'ORIGINAL · PARA EL EMPLEADO')+'<div class="corte">✂ - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -</div>'+almaSueldoCopia(m,'DUPLICADO · PARA LA AGENCIA')+'</div>';
+ const C=ALMA_RS[almaRSDe(m)];$('almaRSRecTit').textContent=almaRSDe(m)==='retiro'?'Recibo de retiro de socio':'Recibo de sueldo';
+ $('almaSueldoPaper').innerHTML='<div class="alma-rs" id="almaRSDoc">'+almaSueldoCopia(m,'ORIGINAL · '+C.copia)+'<div class="corte">✂ - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -</div>'+almaSueldoCopia(m,'DUPLICADO · PARA LA AGENCIA')+'</div>';
  openDlg('almaSueldoRecDialog');
  requestAnimationFrame(()=>{const w=$('almaSueldoPaper').parentNode.clientWidth,el=$('almaRSDoc');if(el&&w&&w<760)el.style.zoom=(w/760).toFixed(3)})};
 function almaRSHtml(){const n=$('almaRSDoc').cloneNode(true);n.style.zoom='';return n.outerHTML}
@@ -120,13 +129,17 @@ window.almaSueldoPdf=async()=>{const m=state.cashMovements.find(x=>x.id===almaRS
   const box=document.createElement('div');box.style.cssText='position:fixed;left:-12000px;top:0;background:#fff';box.innerHTML=almaRSHtml();document.body.appendChild(box);
   try{const cv=await window.html2canvas(box.firstChild,{scale:2,backgroundColor:'#ffffff',logging:false});
    const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:'portrait'});let w=200,h=cv.height*w/cv.width;if(h>287){w=w*287/h;h=287}
-   doc.addImage(cv.toDataURL('image/jpeg',0.92),'JPEG',(210-w)/2,5,w,h);doc.save('Recibo de sueldo '+(m?.salaryNo||'')+' - '+String(m?.employee||'').replace(/[\\/:*?"<>|]/g,'')+'.pdf')}finally{box.remove()}
+   doc.addImage(cv.toDataURL('image/jpeg',0.92),'JPEG',(210-w)/2,5,w,h);doc.save((m?.withdrawNo?'Recibo de retiro ':'Recibo de sueldo ')+(m?.withdrawNo||m?.salaryNo||'')+' - '+String(m?.employee||'').replace(/[\\/:*?"<>|]/g,'')+'.pdf')}finally{box.remove()}
  }catch(e){alert('No se pudo generar el PDF: '+e.message)}};
-function almaSueldosRender(){const box=$('almaSueldosBody');if(!box)return;const l=almaSueldos();
- box.innerHTML=l.length?'<div class="tablewrap"><table><thead><tr><th>Recibo</th><th>Empleado</th><th>Mes</th><th>Pagado</th><th>Importe</th><th>Cómo</th><th></th></tr></thead><tbody>'
-  +l.map(m=>'<tr><td>'+esc(m.salaryNo)+'</td><td><b>'+esc(m.employee)+'</b></td><td>'+esc(almaMesTxt(m.period))+'</td><td>'+fmt(m.date)+'</td><td><b>'+money(m.amount,m.currency)+'</b></td><td class="sub">'+(m.method==='Efectivo'?'Efectivo · caja '+esc(cashboxName(m.cashbox)):'Transferencia · '+esc(m.source||''))+'</td><td><button class="btn ghost tiny" type="button" onclick="almaSueldoRecibo(&quot;'+m.id+'&quot;)">🖨 Recibo</button></td></tr>').join('')+'</tbody></table></div>'
-  :'<p class="empty">Todavía no se registraron pagos de sueldo.</p>'}
+function almaSueldosRender(){for(const k of ['sueldo','retiro']){const box=$(k==='retiro'?'almaRetirosBody':'almaSueldosBody');if(!box)continue;const C=ALMA_RS[k],l=almaSueldos(k);
+ let tot='';if(k==='retiro'&&l.length){const t={};for(const m of l){const kk=m.employee+'|'+m.currency;t[kk]=(t[kk]||0)+Number(m.amount)}
+  tot='<p class="sub" style="margin:0 0 8px">Total retirado: '+Object.entries(t).map(([kk,v])=>{const [n,c]=kk.split('|');return '<b>'+esc(n)+'</b> '+money(v,c)}).join(' · ')+'</p>'}
+ box.innerHTML=l.length?tot+'<div class="tablewrap"><table><thead><tr><th>Recibo</th><th>'+C.quien+'</th><th>Mes</th><th>Fecha</th><th>Importe</th><th>Cómo</th><th></th></tr></thead><tbody>'
+  +l.map(m=>'<tr><td>'+esc(m[C.key])+'</td><td><b>'+esc(m.employee)+'</b></td><td>'+esc(almaMesTxt(m.period))+'</td><td>'+fmt(m.date)+'</td><td><b>'+money(m.amount,m.currency)+'</b></td><td class="sub">'+(m.method==='Efectivo'?'Efectivo · caja '+esc(cashboxName(m.cashbox)):'Transferencia · '+esc(m.source||''))+'</td><td><button class="btn ghost tiny" type="button" onclick="almaSueldoRecibo(&quot;'+m.id+'&quot;)">🖨 Recibo</button></td></tr>').join('')+'</tbody></table></div>'
+  :'<p class="empty">'+(k==='retiro'?'Todavía no se registraron retiros de socios.':'Todavía no se registraron pagos de sueldo.')+'</p>'}}
 {const sec=$('tesoreria'),ref=$('almaCtasPanel')||$('financeDashboard');if(sec&&ref&&!$('almaSueldosPanel')){const d=document.createElement('div');d.className='panel';d.id='almaSueldosPanel';
- d.innerHTML='<div class="panelhead"><h2>💵 Sueldos</h2><div class="actionset"><button class="btn tiny" type="button" onclick="almaPagarSueldo()">+ Pagar sueldo</button></div></div><p class="hint">Registra el pago (sale de la caja o de una cuenta) y arma el recibo para que el empleado firme que lo recibió.</p><div id="almaSueldosBody"></div>';
- ref.after(d)}}
+ d.innerHTML='<div class="panelhead"><h2>💵 Sueldos</h2><div class="actionset"><button class="btn tiny" type="button" onclick="almaPagarSueldo(&quot;sueldo&quot;)">+ Pagar sueldo</button></div></div><p class="hint">Registra el pago (sale de la caja o de una cuenta) y arma el recibo para que el empleado firme que lo recibió.</p><div id="almaSueldosBody"></div>';
+ ref.after(d);const r2=document.createElement('div');r2.className='panel';r2.id='almaRetirosPanel';
+ r2.innerHTML='<div class="panelhead"><h2>🤝 Retiros de socios</h2><div class="actionset"><button class="btn tiny" type="button" onclick="almaPagarSueldo(&quot;retiro&quot;)">+ Registrar retiro</button></div></div><p class="hint">Como un sueldo: sale de la caja o de una cuenta y arma el recibo para que el socio firme lo que retiró a cuenta de utilidades.</p><div id="almaRetirosBody"></div>';
+ d.after(r2)}}
 {const o=render;render=(...a)=>{const r=o(...a);try{almaSueldosRender()}catch(e){console.error(e)}return r}}
