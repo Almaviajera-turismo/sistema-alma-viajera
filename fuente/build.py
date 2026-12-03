@@ -93,6 +93,7 @@ app = sub("render();\nupdateBackButton();\n})();",
           + '\n' + (HERE / 'src' / 'mejoras.js').read_text(encoding='utf-8')
           + '\n' + (HERE / 'src' / 'verreserva.js').read_text(encoding='utf-8')
           + '\n' + (HERE / 'src' / 'solicitud.js').read_text(encoding='utf-8')
+          + '\n' + (HERE / 'src' / 'sueldos.js').read_text(encoding='utf-8')
           + '\n' + (HERE / 'src' / 'pedidos.js').read_text(encoding='utf-8')
           + "\nrender();\nupdateBackButton();\n})();", app)
 # Ficha de la salida grupal: pestaña nueva (se abre primero) y edición (src/salida.js)
