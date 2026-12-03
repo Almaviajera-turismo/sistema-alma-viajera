@@ -895,11 +895,14 @@ window.almaLiqActualizado=async(e,files)=>{audit('Compromiso actualizado con la 
  catch(err){alert('El compromiso se actualizó, pero no se pudo subir la liquidación: '+err.message)}};
 
 /* ---------- Liquidez por viaje: cuánto de lo cobrado es ganancia y cuánto es del operador ---------- */
+const ALMA_HER='Saldo a favor (sociedad anterior)';
+// Plata que el pasajero pagó a la sociedad anterior y ya se usó: descuenta del saldo pero no está en caja, cuentas ni liquidez
+function almaHeredado(b){return state.payments.filter(p=>p.bookingId===b.id&&!p.voidedAt&&p.method===ALMA_HER).reduce((n,p)=>n+Number(p.amount||0),0)}
 function almaLiqOps(){const ops=new Map(),get=(k,tit,sub,fecha,abrir)=>{if(!ops.has(k))ops.set(k,{k,tit,sub,fecha,abrir,c:{}});return ops.get(k)},
  cc=(o,c)=>o.c[c]||(o.c[c]={cobrado:0,porCobrar:0,pagado:0,falta:0,comp:0});
  for(const b of state.bookings){if(accountStatus(b)==='Baja')continue;const g=b.kind==='grupal'?findGroup(b.groupId):null;
   const o=g?get('G:'+g.id,g.name,'Salida grupal · File '+(g.fileNumber||'—'),g.departure,'showGroupDetail(&quot;'+g.id+'&quot;)'):get('B:'+b.id,b.client,(b.kind==='aereo'?'Aéreo':'Viaje individual')+' · '+trip(b)+' · File '+(bookingFile(b)||'—'),b.departure,'almaVerReserva(&quot;'+b.id+'&quot;)');
-  const x=cc(o,cur(b));x.cobrado+=paid(b);x.porCobrar+=Math.max(0,balance(b));if(g){o.pax=(o.pax||0)+1}}
+  const x=cc(o,cur(b)),her=almaHeredado(b);x.cobrado+=paid(b)-her;x.her=(x.her||0)+her;x.porCobrar+=Math.max(0,balance(b));if(g){o.pax=(o.pax||0)+1}}
  for(const e of state.expenses){const o=ops.get(e.operationKey);if(!o)continue;const x=cc(o,e.currency||'USD'),p=paidSupplier(e);x.pagado+=p;x.falta+=Math.max(0,Number(e.amount)-p);x.comp++;
   const d=expenseNextDue(e);if(d&&(!o.vence||d.date<o.vence.date))o.vence=d}
  return [...ops.values()].filter(o=>Object.values(o.c).some(x=>x.cobrado>.009||x.falta>.009||x.pagado>.009))}
@@ -912,7 +915,7 @@ function almaLiqRender(){const el=$('almaLiqBody');if(!el)return;const ops=almaL
  const filas=[];for(const o of lista)for(const [c,x] of Object.entries(o.c)){const v=almaLiqCalc(x);const t=tot[c]||(tot[c]={enMano:0,delOp:0,libre:0,falta:0,porCobrar:0,adel:0,sin:0,sinM:0});
   if(!x.comp){t.sin++;t.sinM+=x.cobrado}else{t.enMano+=v.enMano;t.delOp+=v.delOp;t.libre+=v.libre;t.falta+=x.falta;t.porCobrar+=x.porCobrar;t.adel+=v.adelantado}
   filas.push('<tr><td><a href="#" onclick="event.preventDefault();'+o.abrir+'"><b>'+esc(o.tit)+'</b></a><span class="sub">'+esc(o.sub)+(o.pax?' · '+o.pax+' pax':'')+(o.fecha?' · sale '+fmt(o.fecha):'')+'</span></td>'
-   +'<td>'+money(x.cobrado,c)+(x.porCobrar>.009?'<span class="sub">falta cobrar '+money(x.porCobrar,c)+'</span>':'')+'</td><td>'+money(x.pagado,c)+'</td>'
+   +'<td>'+money(x.cobrado,c)+(x.her>.009?'<span class="sub" style="color:#a06a00">+ '+money(x.her,c)+' a favor de la sociedad anterior</span>':'')+(x.porCobrar>.009?'<span class="sub">falta cobrar '+money(x.porCobrar,c)+'</span>':'')+'</td><td>'+money(x.pagado,c)+'</td>'
    +'<td><b>'+money(v.enMano,c)+'</b>'+(v.adelantado>.009?'<span class="sub" style="color:#a06a00">se le adelantó al operador más de lo cobrado</span>':'')+'</td>'
    +'<td>'+(x.comp?money(v.delOp,c)+'<span class="sub">reservado para el operador</span>':'—')+'</td>'
    +'<td>'+almaLiqLibre(v,c,!x.comp)+'</td>'
@@ -1125,7 +1128,7 @@ for(const [fn,form,sync] of [['openCashOpening','cashOpenForm','syncOpening'],['
 function almaCtaNombre(dest,det,cur){dest=String(dest||'').trim();det=String(det||'').trim();
  if(!dest)return 'Sin cuenta indicada';if(dest==='Otro')return det||'Otra cuenta';if(dest==='Cuenta personal de un socio')return 'Cuenta de '+(det||'un socio');return dest}
 function almaCtaRows(){const out=[];
- for(const p of state.payments){if(p.method==='Efectivo'||String(p.destination||'').startsWith('Caja oficina'))continue;const b=findBooking(p.bookingId),c=p.payCurrency||(b?cur(b):(p.snapshot?.currency||'USD')),v=p.payCurrency?Number(p.payAmount):Number(p.amount);
+ for(const p of state.payments){if(p.method==='Efectivo'||p.method===ALMA_HER||String(p.destination||'').startsWith('Caja oficina'))continue;const b=findBooking(p.bookingId),c=p.payCurrency||(b?cur(b):(p.snapshot?.currency||'USD')),v=p.payCurrency?Number(p.payAmount):Number(p.amount);
   const cta=almaCtaNombre(p.destination,p.destinationDetail),det=(p.snapshot?.client||b?.client||'Pasajero')+' · '+p.number;
   out.push({cta,date:p.creditedDate||p.date,currency:c,amount:v,detail:'Cobro · '+det,method:p.method});
   if(p.voidedAt)out.push({cta,date:String(p.voidedAt).slice(0,10),currency:c,amount:-v,detail:'Anulación · '+det,method:p.method})}
@@ -1159,6 +1162,9 @@ function almaCtasRender(){const box=$('almaCtasBody');if(!box)return;const ks=al
  h+='<tr style="background:#f4f1fa"><td><b>Total en cuentas</b></td><td><b>'+col(tot('USD'),'USD')+'</b></td><td><b>'+col(tot('ARS'),'ARS')+'</b></td><td></td><td></td></tr>';
  h+='<tr><td><b>Efectivo en cajas</b><div class="sub">Centro + Gaona, según apertura y movimientos</div></td><td>'+col(cash('USD'),'USD')+'</td><td>'+col(cash('ARS'),'ARS')+'</td><td></td><td></td></tr></tbody></table></div>';
  if(!ks.length)h+='<p class="empty">Todavía no hay cobros ni pagos por transferencia.</p>';
+ const hs=state.payments.filter(p=>!p.voidedAt&&p.method===ALMA_HER),ht={};for(const p of hs){const b=findBooking(p.bookingId),c=b?cur(b):'USD';ht[c]=(ht[c]||0)+Number(p.amount||0)}
+ if(hs.length)h+='<details style="margin-top:12px"><summary><b>Saldo a favor heredado (sociedad anterior):</b> '+Object.entries(ht).map(([c,v])=>money(v,c)).join(' · ')+' · '+hs.length+' pasajero/s <span class="sub" style="display:inline">— plata que los pasajeros ya pagaron y usó la sociedad anterior; no está en caja ni en cuentas</span></summary><table class="alma-mini"><tbody>'
+  +hs.map(p=>{const b=findBooking(p.bookingId);return '<tr><td>'+fmt(p.date)+'</td><td>'+esc(b?.client||p.snapshot?.client||'')+' · '+esc(b?trip(b):'')+'</td><td>'+esc(p.number||'')+'</td><td style="text-align:right">'+money(p.amount,b?cur(b):'USD')+'</td></tr>'}).join('')+'</tbody></table></details>';
  box.innerHTML=h}
 window.almaCtaVer=id=>{const n=decodeURIComponent(id);almaCtaAbierta=almaCtaAbierta===n?'':n;almaCtasRender()};
 window.almaCtaSaldo=id=>{if(window.demoRole!=='socio'||window.almaAdmin)return;const n=decodeURIComponent(id),a=almaCtaIni(n);

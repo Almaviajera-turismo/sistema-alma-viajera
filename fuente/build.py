@@ -534,6 +534,8 @@ fsub('«Disponible» es efectivo en las dos cajas más el saldo de BBVA', '«Dis
 # Pedidos: adjuntar cotización armada por fuera
 fsub('''onclick="newQuoteOption(&quot;'+o.id+'&quot;)">+ Otra opción</button>''', '''onclick="newQuoteOption(&quot;'+o.id+'&quot;)">+ Otra opción</button> <button class="btn ghost tiny" style="margin:6px 0" onclick="almaCotAdjuntar(&quot;'+o.id+'&quot;)">'+((o.attachments||[]).length?'🔁 Reemplazar cotización':'📎 Adjuntar cotización')+'</button>''')
 fsub('''👥 Pasajeros ('+(o.travelers||[]).length+')</button></div>'+optionTag(o)''', '''👥 Pasajeros ('+(o.travelers||[]).length+')</button></div>'+almaCotAdjLista(o)+optionTag(o)''')
+# Cobros: medio «Saldo a favor (sociedad anterior)» (plata que el pasajero ya pagó y usó la sociedad anterior)
+fsub('<select name="method" onchange="almaPayFxSync()"><option>Transferencia</option><option>Efectivo</option><option>Tarjeta</option><option>Depósito</option><option>Otro</option></select>', '<select name="method" onchange="almaPayFxSync()"><option>Transferencia</option><option>Efectivo</option><option>Tarjeta</option><option>Depósito</option><option>Otro</option><option>Saldo a favor (sociedad anterior)</option></select>')
 # Control: el código de la app tiene que compilar (evita publicar una página rota)
 import re as _re, shutil as _sh, subprocess as _sp, tempfile as _tf
 _m = _re.search(r'<script type="text/plain" id="almaAppSource">([\s\S]*?)</script>', out)
