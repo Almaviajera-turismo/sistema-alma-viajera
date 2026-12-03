@@ -537,6 +537,11 @@ fsub('''onclick="newQuoteOption(&quot;'+o.id+'&quot;)">+ Otra opción</button>''
 fsub('''👥 Pasajeros ('+(o.travelers||[]).length+')</button></div>'+optionTag(o)''', '''👥 Pasajeros ('+(o.travelers||[]).length+')</button></div>'+almaCotAdjLista(o)+optionTag(o)''')
 # Cobros: medio «Saldo a favor (sociedad anterior)» (plata que el pasajero ya pagó y usó la sociedad anterior)
 fsub('<select name="method" onchange="almaPayFxSync()"><option>Transferencia</option><option>Efectivo</option><option>Tarjeta</option><option>Depósito</option><option>Otro</option></select>', '<select name="method" onchange="almaPayFxSync()"><option>Transferencia</option><option>Efectivo</option><option>Tarjeta</option><option>Depósito</option><option>Otro</option><option>Saldo a favor (sociedad anterior)</option></select>')
+# Sueldos «ya descontados» (noCash): registro del recibo, no es un movimiento de plata: fuera de caja e informes
+fsub("for(const m of state.cashMovements)out.push({date:m.date,recordedAt", "for(const m of state.cashMovements.filter(m=>!m.noCash))out.push({date:m.date,recordedAt")
+fsub("state.cashMovements.filter(m=>within(m.date)&&m.cashbox===box&&m.currency===currency)", "state.cashMovements.filter(m=>within(m.date)&&m.cashbox===box&&m.currency===currency&&!m.noCash)")
+fsub("state.cashMovements.filter(m=>within(m.date)))movements.push", "state.cashMovements.filter(m=>within(m.date)&&!m.noCash))movements.push")
+fsub("for(const m of state.cashMovements){moves.push(", "for(const m of state.cashMovements.filter(m=>!m.noCash)){moves.push(")
 # Control: el código de la app tiene que compilar (evita publicar una página rota)
 import re as _re, shutil as _sh, subprocess as _sp, tempfile as _tf
 _m = _re.search(r'<script type="text/plain" id="almaAppSource">([\s\S]*?)</script>', out)

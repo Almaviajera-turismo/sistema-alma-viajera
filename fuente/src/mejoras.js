@@ -1134,7 +1134,7 @@ function almaCtaRows(){const out=[];
   if(p.voidedAt)out.push({cta,date:String(p.voidedAt).slice(0,10),currency:c,amount:-v,detail:'Anulación · '+det,method:p.method})}
  for(const p of state.supplierPayments){if(p.method==='Efectivo')continue;const e=state.expenses.find(e=>e.id===p.expenseId);
   out.push({cta:almaCtaNombre(p.source,p.sourceDetail),date:p.date,currency:e?.currency||'USD',amount:-Number(p.amount),detail:'Pago a '+(e?.provider||'proveedor')+(e?.concept?' · '+e.concept:''),method:p.method})}
- for(const m of state.cashMovements){const dep=m.category==='Depósito bancario',ext=m.category==='Extracción bancaria';
+ for(const m of state.cashMovements){if(m.noCash)continue;const dep=m.category==='Depósito bancario',ext=m.category==='Extracción bancaria';
   if(m.method==='Efectivo'&&(dep||ext))out.push({cta:m.currency==='USD'?'BBVA dólares (agencia)':'BBVA pesos (agencia)',date:m.date,currency:m.currency,amount:(dep?1:-1)*Number(m.amount),detail:(dep?'Depósito desde caja ':'Extracción hacia caja ')+cashboxName(m.cashbox),method:'Efectivo'});
   else if(m.method!=='Efectivo')out.push({cta:almaCtaNombre(m.destination||m.source,m.destinationDetail),date:m.date,currency:m.currency,amount:Number(m.amount)*(m.type==='ingreso'?1:-1),detail:m.category+(m.reference?' · '+m.reference:''),method:m.method})}
  return out.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))}
