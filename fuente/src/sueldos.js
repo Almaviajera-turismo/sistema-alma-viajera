@@ -144,3 +144,54 @@ function almaSueldosRender(){for(const k of ['sueldo','retiro']){const box=$(k==
  r2.innerHTML='<div class="panelhead"><h2>🤝 Retiros de socios</h2><div class="actionset"><button class="btn tiny" type="button" onclick="almaPagarSueldo(&quot;retiro&quot;)">+ Registrar retiro</button></div></div><p class="hint">Como un sueldo: sale de la caja o de una cuenta y arma el recibo para que el socio firme lo que retiró a cuenta de utilidades.</p><div id="almaRetirosBody"></div>';
  d.after(r2)}}
 {const o=render;render=(...a)=>{const r=o(...a);try{almaSueldosRender()}catch(e){console.error(e)}return r}}
+
+/* ---------- 💱 Cambio de dólares a pesos: sale USD de una caja o cuenta y entran ARS en una caja o cuenta.
+   Son dos movimientos («Cambio de moneda», con el mismo fxId): no es ganancia ni gasto, solo cambia la moneda de la plata. ---------- */
+(function(){
+ if(document.getElementById('almaFxDialog'))return;
+ const opts='<option value="centro">Caja Centro (efectivo)</option><option value="policlinico">Caja Gaona (efectivo)</option><option value="cuenta">Una cuenta (BBVA, Mercado Pago…)</option>';
+ const d=document.createElement('dialog');d.className='dialog';d.id='almaFxDialog';
+ d.innerHTML='<form id="almaFxForm" method="dialog"><div class="modalhead"><h2>💱 Cambiar dólares a pesos</h2><button class="btn ghost tiny" type="button" onclick="closeDialog(&quot;almaFxDialog&quot;)">← Volver</button></div><div class="modalbody"><div class="formgrid">'
+  +'<label class="field">Fecha<input name="date" type="date" required></label>'
+  +'<label class="field">Dólares que se cambian (USD)<input name="usd" type="number" min="0.01" step="0.01" required oninput="almaFxCalc()"></label>'
+  +'<label class="field">Tipo de cambio ($ por dólar)<input name="rate" type="number" min="0.01" step="0.01" required oninput="almaFxCalc()"></label>'
+  +'<label class="field">Pesos que entran (ARS)<input name="ars" type="number" min="0.01" step="0.01" required></label>'
+  +'<label class="field">Salen los dólares de<select name="from" onchange="almaFxSync()">'+opts+'</select></label>'
+  +'<label class="field" id="almaFxFromCta" style="display:none">Cuenta en dólares<input name="fromAcc" list="almaFxCtas" placeholder="Ej.: BBVA dólares (agencia)"></label>'
+  +'<label class="field">Entran los pesos en<select name="to" onchange="almaFxSync()">'+opts+'</select></label>'
+  +'<label class="field" id="almaFxToCta" style="display:none">Cuenta en pesos<input name="toAcc" list="almaFxCtas" placeholder="Ej.: BBVA pesos (agencia)"></label>'
+  +'<datalist id="almaFxCtas"></datalist>'
+  +'<label class="field full">Observaciones<input name="notes" placeholder="Ej.: cambio en la cueva, para sueldos de diciembre"></label>'
+  +'</div><p class="hint">Se registran dos movimientos «Cambio de moneda»: salen los dólares y entran los pesos. No cuenta como ganancia ni como gasto. Con efectivo, la caja tiene que estar abierta hoy. Después pagás sueldos y gastos en pesos de forma normal.</p></div>'
+  +'<div class="modalfoot"><button class="btn ghost" type="button" onclick="closeDialog(&quot;almaFxDialog&quot;)">Cancelar</button><button class="btn" type="submit">Registrar cambio</button></div></form>';
+ document.body.appendChild(d);
+ document.getElementById('almaFxForm').addEventListener('submit',e=>{e.preventDefault();almaFxGuardar(e.target)});
+})();
+window.almaFxCalc=()=>{const f=$('almaFxForm'),u=Number(f.elements.usd.value||0),r=Number(f.elements.rate.value||0);if(u>0&&r>0)f.elements.ars.value=(Math.round(u*r*100)/100).toFixed(2)};
+window.almaFxSync=()=>{const f=$('almaFxForm');$('almaFxFromCta').style.display=f.elements.from.value==='cuenta'?'':'none';$('almaFxToCta').style.display=f.elements.to.value==='cuenta'?'':'none'};
+window.almaCambiar=()=>{if(window.demoRole!=='socio'||window.almaAdmin)return alert('Esto lo registra un socio.');const f=$('almaFxForm');f.reset();f.elements.date.value=today();
+ try{$('almaFxCtas').innerHTML=almaCtas().map(k=>k.name).filter(n=>n!=='Sin cuenta indicada').map(n=>'<option value="'+esc(n)+'">').join('')}catch(e){}
+ const ult=state.cashMovements.find(m=>m.fx&&m.rate);if(ult)f.elements.rate.value=ult.rate;almaFxSync();openDlg('almaFxDialog')};
+function almaFxGuardar(f){const x=formData(f),usd=Number(x.usd),ars=Number(x.ars),rate=Number(x.rate);
+ if(!(usd>0&&ars>0&&rate>0))return alert('Revisá dólares, tipo de cambio y pesos.');
+ const lado=(v,acc,cur)=>v==='cuenta'?{method:'Transferencia',cashbox:'centro',acc:String(acc||'').trim()}:{method:'Efectivo',cashbox:v,acc:''};
+ const de=lado(x.from,x.fromAcc),a=lado(x.to,x.toAcc);
+ if(x.from==='cuenta'&&!de.acc)return alert('Indicá de qué cuenta salen los dólares.');if(x.to==='cuenta'&&!a.acc)return alert('Indicá en qué cuenta entran los pesos.');
+ if(de.method==='Efectivo'){if(!requireCashOpen(de.cashbox,x.date))return;if(cashBalance(de.cashbox,'USD')+.001<usd)return alert('No hay suficientes dólares en la caja de '+cashboxName(de.cashbox)+' ('+money(cashBalance(de.cashbox,'USD'),'USD')+').')}
+ if(a.method==='Efectivo'&&!requireCashOpen(a.cashbox,x.date))return;
+ const txtDe=de.method==='Efectivo'?'caja '+cashboxName(de.cashbox):de.acc,txtA=a.method==='Efectivo'?'caja '+cashboxName(a.cashbox):a.acc;
+ if(!confirm('Registrar el cambio de '+money(usd,'USD')+' a $'+rate.toLocaleString('es-AR')+' = '+money(ars,'ARS')+'?\n\nSalen los dólares de: '+txtDe+'\nEntran los pesos en: '+txtA))return;
+ const fxId=uid(),now=new Date().toISOString(),ref='Cambio '+money(usd,'USD')+' a $'+rate.toLocaleString('es-AR')+' = '+money(ars,'ARS'),by=currentDemoOperator(),notes=String(x.notes||'');
+ state.cashMovements.unshift({id:uid(),cashbox:a.cashbox,type:'ingreso',category:'Cambio de moneda',currency:'ARS',amount:ars,date:x.date,method:a.method,reference:ref,notes,recordedBy:by,recordedAt:now,fx:true,fxId,rate,usd,ars,...(a.acc?{destination:a.acc}:{})});
+ state.cashMovements.unshift({id:uid(),cashbox:de.cashbox,type:'gasto',category:'Cambio de moneda',currency:'USD',amount:usd,date:x.date,method:de.method,reference:ref,notes,recordedBy:by,recordedAt:now,fx:true,fxId,rate,usd,ars,...(de.acc?{source:de.acc}:{})});
+ audit('Cambio de moneda','Caja',ref+' · de '+txtDe+' a '+txtA);save();closeDialog('almaFxDialog');render();notify('Cambio registrado: '+money(ars,'ARS'))}
+function almaFxRender(){const box=$('almaFxBody');if(!box)return;const l=state.cashMovements.filter(m=>m.fx&&m.currency==='USD').sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+ if(!l.length){box.innerHTML='<p class="empty">Todavía no se registraron cambios de moneda.</p>';return}
+ const tu=l.reduce((n,m)=>n+Number(m.usd||m.amount),0),ta=l.reduce((n,m)=>n+Number(m.ars||0),0);
+ box.innerHTML='<p class="sub" style="margin:0 0 8px">Total cambiado: <b>'+money(tu,'USD')+'</b> → <b>'+money(ta,'ARS')+'</b>'+(tu>0?' · cambio promedio $'+(ta/tu).toLocaleString('es-AR',{maximumFractionDigits:2}):'')+'</p><div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Dólares</th><th>Cambio</th><th>Pesos</th><th>De → a</th><th>Registró</th></tr></thead><tbody>'
+  +l.map(m=>{const i=state.cashMovements.find(z=>z.fxId===m.fxId&&z.currency==='ARS'),d=m.method==='Efectivo'?'Caja '+cashboxName(m.cashbox):(m.source||''),h=i?(i.method==='Efectivo'?'Caja '+cashboxName(i.cashbox):(i.destination||'')):'';
+   return '<tr><td>'+fmt(m.date)+'</td><td>'+money(m.usd||m.amount,'USD')+'</td><td>$'+Number(m.rate||0).toLocaleString('es-AR')+'</td><td><b>'+money(m.ars||i?.amount||0,'ARS')+'</b></td><td class="sub">'+esc(d)+' → '+esc(h)+(m.notes?' · '+esc(m.notes):'')+'</td><td class="sub">'+esc(m.recordedBy||'')+'</td></tr>'}).join('')+'</tbody></table></div>'}
+{const ref=$('almaSueldosPanel');if(ref&&!$('almaFxPanel')){const d=document.createElement('div');d.className='panel';d.id='almaFxPanel';
+ d.innerHTML='<div class="panelhead"><h2>💱 Cambio de dólares a pesos</h2><div class="actionset"><button class="btn tiny" type="button" onclick="almaCambiar()">+ Registrar cambio</button></div></div><p class="hint">Cuando cambian dólares para tener pesos: salen los USD de la caja o cuenta y entran los pesos. Después los sueldos y pagos en pesos salen de esa plata.</p><div id="almaFxBody"></div>';
+ ref.before(d)}}
+{const o=render;render=(...a)=>{const r=o(...a);try{almaFxRender()}catch(e){console.error(e)}return r}}
