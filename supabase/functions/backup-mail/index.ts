@@ -1,10 +1,10 @@
-// Alma Viajera · manda el último backup (comprimido .json.gz) a la casilla personal de Hernan, una vez por backup.
-// Lo llama la tarea programada «backup-mail» (03:15). Solo envía a la dirección fija de abajo.
+// Alma Viajera · manda el último backup (comprimido .json.gz) a los socios (Hernan en su casilla personal), una vez por backup.
+// Lo llama la tarea programada «backup-mail» (08:00). Solo envía a las direcciones fijas de abajo.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import nodemailer from "npm:nodemailer@6.9.16";
 
 const DE = "info@almaviajeraturismo.com";
-const PARA = "hernanmariano@gmail.com";
+const PARA = ["hernanmariano@gmail.com", "diego@almaviajeraturismo.com", "adriel@almaviajeraturismo.com", "sandro@almaviajeraturismo.com"];
 const HOST = Deno.env.get("SMTP_HOST") || "c265.ferozo.com";
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const KEY = (() => { try { const j = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}"); return j.default || Object.values(j)[0] || ""; } catch { return ""; } })() || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
@@ -35,7 +35,7 @@ Deno.serve(async () => {
     const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222;line-height:1.6">${texto.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>")}</div>`;
     const client = nodemailer.createTransport({ host: HOST, port: 465, secure: true, auth: { user: DE, pass } });
     try {
-      await client.sendMail({ from: "Alma Viajera Turismo <" + DE + ">", to: [PARA], subject: titulo, text: texto, html,
+      await client.sendMail({ from: "Alma Viajera Turismo <" + DE + ">", to: PARA, subject: titulo, text: texto, html,
         attachments: [{ filename: nombre, content: b64, encoding: "base64", contentType: "application/gzip" }] });
     } finally { client.close(); }
     await db.from("backups").update({ enviado: new Date().toISOString() }).eq("id", b.id);
