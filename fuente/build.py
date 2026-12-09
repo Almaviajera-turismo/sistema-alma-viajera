@@ -543,6 +543,8 @@ fsub("for(const m of state.cashMovements)out.push({date:m.date,recordedAt", "for
 fsub("state.cashMovements.filter(m=>within(m.date)&&m.cashbox===box&&m.currency===currency)", "state.cashMovements.filter(m=>within(m.date)&&m.cashbox===box&&m.currency===currency&&!m.noCash)")
 fsub("state.cashMovements.filter(m=>within(m.date)))movements.push", "state.cashMovements.filter(m=>within(m.date)&&!m.noCash))movements.push")
 fsub("for(const m of state.cashMovements){moves.push(", "for(const m of state.cashMovements.filter(m=>!m.noCash)){moves.push(")
+# Recibo de salida grupal: «Habitación» toma el tipo de la reserva (Single, Doble…) o el de su habitación en el rooming
+fsub("transport:b.transport||'Según programa',hotel:b.hotel||'Según programa',room:b.room||'Según reserva',", "transport:b.transport||'Según programa',hotel:b.hotel||'Según programa',room:b.room||b.roomType||((findGroup(b.groupId)?.rooms||[]).find(r=>r.id===b.roomId)?.type)||'Según reserva',", 0)
 # Control: el código de la app tiene que compilar (evita publicar una página rota)
 import re as _re, shutil as _sh, subprocess as _sp, tempfile as _tf
 _m = _re.search(r'<script type="text/plain" id="almaAppSource">([\s\S]*?)</script>', out)
