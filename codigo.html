@@ -260,7 +260,7 @@ function reciboHtml() {
     + L('FORMA DE PAGO', esc(R.medio) + ' · <b>CONCEPTO:</b> <strong>' + esc(R.concepto) + '</strong>') + (R.obs ? L('OBSERVACIONES', esc(R.obs)) : '') + '</div><div>'
     + Lr('PRECIO BASE', monto(R.base || 'Según programa', x.c)) + (String(R.single || '').trim() ? Lr('SUPLEMENTO SINGLE', monto(R.single, x.c)) : '')
     + Lr('TOTAL DEL VIAJE', '<b>' + x.totTxt + '</b>') + Lr('PAGOS ANTERIORES', money(num(R.anteriores) || 0, x.c))
-    + Lr('RECIBIDO AHORA', '<b>' + (x.rec !== null ? money(x.rec, x.c) : '—') + '</b>' + (x.fx ? '<br><span class="rfx">' + x.fx + '</span>' : ''))
+    + Lr('RECIBIDO AHORA', '<b>' + (x.rec !== null ? money(x.rec, x.c) : (String(R.recibido || '').trim() ? esc(R.recibido) : '—')) + '</b>' + (x.fx ? '<br><span class="rfx">' + x.fx + '</span>' : ''))
     + Lr('SALDO PENDIENTE TRAS ESTE PAGO', '<b>' + x.saldoTxt + '</b>') + '</div></div>'
     + '<div class="rs"><small>Alma Viajera Turismo</small>' + firma + '</div>' + pie + '</div>';
 }
