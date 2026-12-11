@@ -226,11 +226,16 @@ const LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAkQAAAEWCAYAAACHTog7
 
 /* ---------- 🧾 Recibos de prueba: se arman y se imprimen acá; no se guardan en ningún sistema ---------- */
 const RK = 'codigo-recibo-v1', H2C = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js', JSPDF = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js';
-const RDEF = { titulo: 'RECIBO PROVISORIO', numero: 'S/N', fecha: new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10), pasajero: '', archLbl: 'FILE', arch: '', modalidad: 'Salida grupal', punto: 'Centro', registrado: 'Hernan Ruiz',
+const RDEF = { titulo: 'RECIBO PROVISORIO', numero: '', fecha: new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10), pasajero: '', archLbl: 'FILE', arch: '', modalidad: 'Salida grupal', punto: 'Centro', registrado: 'Hernan Ruiz',
   viaje: '', salida: '', dias: '', regreso: '', transporte: 'Según programa', hotel: 'Según programa', habitacion: '', medio: 'Efectivo', concepto: 'Seña', obs: '',
   moneda: 'USD', base: '', single: '', total: '', anteriores: '0', recibido: '', pesos: '', cot: '', saldo: '', firma: true, leyenda: true, duplicado: false };
 let R = (() => { try { return { ...RDEF, ...JSON.parse(localStorage.getItem(RK) || '{}') }; } catch (e) { return { ...RDEF }; } })();
-let firmas = {};
+let firmas = {}, proxNum = null;
+const rpFmt = n => 'RP-' + String(n).padStart(6, '0'), rpNum = v => { const m = String(v || '').match(/(\d+)/); return m ? Number(m[1]) : null; };
+async function recProx() { try { const r = await (await rest('codigo_recibos?select=numero&order=numero.desc&limit=1')).json(); proxNum = ((r[0] && r[0].numero) || 41) + 1; } catch (e) { proxNum = null; } }
+async function recRegistrar() { const n = rpNum(R.numero); if (!n) return; try { await rest('codigo_recibos?on_conflict=numero', { method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' }, body: JSON.stringify({ numero: n, pasajero: R.pasajero || null, datos: R }) }); } catch (e) { alert('Ojo: no se pudo anotar el número ' + rpFmt(n) + ' (' + e.message + ')'); } await recProx(); recNumInfo(); }
+function recNumInfo() { const i = $('recNumInfo'); if (i) i.textContent = proxNum ? 'Próximo libre: ' + rpFmt(proxNum) + ' (numeración propia, aparte del sistema)' : ''; }
+async function recNuevoNum() { await recProx(); if (proxNum) { R.numero = rpFmt(proxNum); const i = document.querySelector('[data-r=numero]'); if (i) i.value = R.numero; try { localStorage.setItem(RK, JSON.stringify(R)); } catch (e) {} } recNumInfo(); recPintar(); }
 const num = v => { const s = String(v ?? '').trim(); if (!s) return null; const n = Number(s.replace(/\./g, '').replace(',', '.')); return isFinite(n) && /^[\d.,\s-]+$/.test(s) ? n : null; };
 const monto = (v, c) => { const n = num(v); return n === null ? esc(String(v || '').trim() || '—') : money(n, c); };
 const sumaDias = (d, n) => { if (!d || !(n > 0)) return ''; const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + Number(n) - 1); return x.toISOString().slice(0, 10); };
@@ -276,7 +281,7 @@ function recibos() {
   el.innerHTML = '<style>' + RCSS + '#recWrap{display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:14px;align-items:start}@media(max-width:900px){#recWrap{grid-template-columns:1fr}}#recPrev{overflow:auto;background:#eceaf1;border-radius:12px;padding:10px}#recPrev .rc{margin:0 auto}.recck{display:flex;gap:8px;align-items:center;font-size:13px}</style>'
     + '<p class="sub" style="margin:0 0 10px">Armá un recibo a mano, miralo y imprimilo o bajalo en PDF. <b>No se guarda en el sistema de la agencia</b> ni toca caja, cuentas ni numeración.</p>'
     + '<div id="recWrap"><div class="panel"><div class="grid">'
-    + s('titulo', 'Título', ['RECIBO PROVISORIO', 'RECIBO']) + f('numero', 'Recibo Nº', 'ph:S/N') + f('fecha', 'Fecha del pago', '', 'date') + s('punto', 'Punto de venta', ['Centro', 'Gaona'])
+    + s('titulo', 'Título', ['RECIBO PROVISORIO', 'RECIBO']) + f('numero', 'Recibo Nº', 'ph:RP-000042') + '<div class="full" style="display:flex;gap:8px;align-items:center;font-size:12px;color:#6b6478;margin-top:-6px"><span id="recNumInfo"></span><button class="btn ghost tiny" type="button" id="recSig">Usar próximo</button></div>' + f('fecha', 'Fecha del pago', '', 'date') + s('punto', 'Punto de venta', ['Centro', 'Gaona'])
     + f('pasajero', 'Pasajero/s', 'full ph:Nombre y apellido') + s('archLbl', 'Referencia', ['FILE', 'VOUCHER', 'RESERVA']) + f('arch', 'Número', 'ph:Opcional')
     + '<label class="field">Modalidad<input data-r="modalidad" list="recMod"><datalist id="recMod"><option>Salida grupal</option><option>Viaje individual a medida</option><option>Solo aéreo</option><option>Asistencia al viajero</option></datalist></label>' + f('registrado', 'Registrado por')
     + f('viaje', 'Viaje', 'full ph:Ej.: Nórdicos y Polonia') + f('salida', 'Salida', '', 'date') + f('dias', 'Días (calcula el regreso)', '', 'number') + f('regreso', 'Regreso', '', 'date')
@@ -292,9 +297,10 @@ function recibos() {
   el.querySelectorAll('[data-r]').forEach(i => { const k = i.dataset.r; if (i.type === 'checkbox') i.checked = !!R[k]; else i.value = R[k] ?? '';
     i.addEventListener(i.tagName === 'SELECT' || i.type === 'checkbox' ? 'change' : 'input', () => { R[k] = i.type === 'checkbox' ? i.checked : i.value; if (k === 'dias' || k === 'salida') { const rg = sumaDias(R.salida, R.dias); if (rg) { R.regreso = rg; el.querySelector('[data-r=regreso]').value = rg; } }
       try { localStorage.setItem(RK, JSON.stringify(R)); } catch (e) {} recPintar(); if (k === 'registrado' || k === 'firma') cargarFirma(); }); });
-  $('recImp').onclick = recImprimir; $('recPdf').onclick = recPdf;
-  $('recLimpiar').onclick = () => { if (!confirm('¿Borrar los datos del recibo?')) return; R = { ...RDEF }; try { localStorage.removeItem(RK); } catch (e) {} el.dataset.ok = ''; recibos(); };
+  $('recImp').onclick = () => { recImprimir(); recRegistrar(); }; $('recPdf').onclick = async () => { await recPdf(); recRegistrar(); }; $('recSig').onclick = recNuevoNum;
+  $('recLimpiar').onclick = () => { if (!confirm('¿Borrar los datos del recibo?')) return; R = { ...RDEF }; try { localStorage.removeItem(RK); } catch (e) {} el.dataset.ok = ''; recibos(); recNuevoNum(); };
   cargarFirma(); recPintar();
+  recProx().then(() => { if (!rpNum(R.numero)) recNuevoNum(); else recNumInfo(); });
 }
 async function cargarFirma() { const n = R.registrado; if (!R.firma || !n || firmas[n] !== undefined) return;
   try { const r = await (await rest('firmas?select=imagen&nombre=eq.' + encodeURIComponent(n))).json(); firmas[n] = (Array.isArray(r) && r[0]?.imagen) || ''; } catch (e) { firmas[n] = ''; } recPintar(); }
