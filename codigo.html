@@ -323,9 +323,11 @@ async function cargarFirma() { const n = R.registrado; if (!R.firma || !n || fir
   try { const r = await (await rest('firmas?select=imagen&nombre=eq.' + encodeURIComponent(n))).json(); firmas[n] = (Array.isArray(r) && r[0]?.imagen) || ''; } catch (e) { firmas[n] = ''; } recPintar(); }
 function recPintar() { const p = $('recPrev'); if (!p) return; p.innerHTML = reciboHtml(); const w = p.clientWidth - 20, d = p.querySelector('.rc'); if (d && w > 0 && w < 760) d.style.zoom = (w / 760).toFixed(3); }
 function recDoc() { const h = reciboHtml(); return R.duplicado ? h + '<div class="rcorte">✂ - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -</div>' + h : h; }
-function recImprimir() { const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(f);
-  const w = f.contentWindow; w.document.open(); w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Recibo</title><style>' + RCSS + '@page{size:A4 portrait;margin:10mm}body{margin:0}.rc{width:100%}</style></head><body>' + recDoc() + '</body></html>'); w.document.close();
-  setTimeout(() => { try { w.focus(); w.print(); } catch (e) { alert('No se pudo abrir la impresión'); } setTimeout(() => f.remove(), 60000); }, 400); }
+function recImprimir() { document.querySelectorAll('iframe.recPrint').forEach(x => x.remove());
+  const f = document.createElement('iframe'); f.className = 'recPrint'; f.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;visibility:hidden'; document.body.appendChild(f);
+  const w = f.contentWindow; w.document.open(); w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Recibo ' + esc(R.numero || '') + '</title><style>' + RCSS + '@page{size:A4 portrait;margin:0}html,body{margin:0;background:#fff}body{padding:10mm}.rc{width:100%;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>' + recDoc() + '</body></html>'); w.document.close();
+  const imgs = [...w.document.images].map(im => im.complete ? Promise.resolve() : new Promise(ok => { im.onload = im.onerror = ok; }));
+  Promise.race([Promise.all(imgs), new Promise(ok => setTimeout(ok, 3000))]).then(() => setTimeout(() => { try { w.focus(); w.print(); } catch (e) { alert('No se pudo abrir la impresión'); } }, 150)); }
 const cargarJs = src => new Promise((ok, ko) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => ko(new Error('no se pudo cargar el generador de PDF')); document.head.appendChild(s); });
 async function recPdf() { try { if (!window.html2canvas) await cargarJs(H2C); if (!window.jspdf) await cargarJs(JSPDF);
   const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-12000px;top:0;background:#fff;width:760px'; box.innerHTML = '<style>' + RCSS + '</style>' + recDoc(); document.body.appendChild(box);
