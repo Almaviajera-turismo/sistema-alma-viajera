@@ -233,7 +233,23 @@ let R = (() => { try { return { ...RDEF, ...JSON.parse(localStorage.getItem(RK) 
 let firmas = {}, proxNum = null;
 const rpFmt = n => 'RP-' + String(n).padStart(6, '0'), rpNum = v => { const m = String(v || '').match(/(\d+)/); return m ? Number(m[1]) : null; };
 async function recProx() { try { const r = await (await rest('codigo_recibos?select=numero&order=numero.desc&limit=1')).json(); proxNum = ((r[0] && r[0].numero) || 41) + 1; } catch (e) { proxNum = null; } }
-async function recRegistrar() { const n = rpNum(R.numero); if (!n) return; try { await rest('codigo_recibos?on_conflict=numero', { method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' }, body: JSON.stringify({ numero: n, pasajero: R.pasajero || null, datos: R }) }); } catch (e) { alert('Ojo: no se pudo anotar el número ' + rpFmt(n) + ' (' + e.message + ')'); } await recProx(); recNumInfo(); }
+async function recRegistrar() { const n = rpNum(R.numero); if (!n) return; try { await rest('codigo_recibos?on_conflict=numero', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ numero: n, pasajero: R.pasajero || null, datos: R, actualizado: new Date().toISOString() }) }); } catch (e) { alert('Ojo: no se pudo guardar el recibo ' + rpFmt(n) + ' (' + e.message + ')'); return false; } await recProx(); recNumInfo(); recLista(); return true; }
+let guardados = [], recQ = '';
+async function recLista() { const el = $('recGuard'); if (!el) return;
+  try { guardados = await (await rest('codigo_recibos?select=numero,pasajero,datos,creado,actualizado&order=numero.desc')).json(); } catch (e) { el.innerHTML = '<p class="empty">No se pudieron traer los recibos guardados: ' + esc(e.message) + '</p>'; return; }
+  recListaPintar(); }
+function recListaPintar() { const el = $('recGuard'); if (!el) return; const q = recQ.toLowerCase();
+  const ls = guardados.filter(g => !(g.datos || {}).borrado).filter(g => !q || (rpFmt(g.numero) + ' ' + (g.pasajero || '') + ' ' + ((g.datos || {}).viaje || '')).toLowerCase().includes(q));
+  el.innerHTML = ls.length ? ls.map(g => { const d = g.datos || {}, ok = !!d.titulo, rc = d.recibido ? (num(d.recibido) !== null ? money(num(d.recibido), d.moneda) : esc(d.recibido)) : '—';
+    return '<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;border-bottom:1px solid #eee;padding:9px 0"><div style="min-width:0"><b>' + rpFmt(g.numero) + '</b> · ' + esc(g.pasajero || '—') + '<div class="sub" style="font-size:12px">' + esc(d.viaje || '—') + ' · ' + fmt(d.fecha || g.creado) + ' · ' + rc + '</div></div><div style="white-space:nowrap">'
+      + (ok ? '<button class="btn ghost tiny" type="button" data-ab="' + g.numero + '">Abrir</button> <button class="btn ghost tiny" type="button" data-pr="' + g.numero + '" title="Imprimir">🖨</button> ' : '<span class="sub" style="font-size:11px">hecho fuera</span> ') + '<button class="btn ghost tiny" type="button" data-del="' + g.numero + '" title="Borrar">🗑</button></div></div>'; }).join('')
+    : '<p class="empty">' + (guardados.length ? 'Ninguno coincide.' : 'Todavía no hay recibos guardados.') + '</p>';
+  el.querySelectorAll('[data-ab]').forEach(b => b.onclick = () => recAbrir(+b.dataset.ab));
+  el.querySelectorAll('[data-pr]').forEach(b => b.onclick = () => { recAbrir(+b.dataset.pr); recImprimir(); });
+  el.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { const n = +b.dataset.del; if (!confirm('¿Borrar el recibo ' + rpFmt(n) + ' de la lista? El número no se vuelve a usar.')) return;
+    try { await rest('codigo_recibos?numero=eq.' + n, { method: 'PATCH', body: JSON.stringify({ datos: { borrado: true }, pasajero: '(borrado)' }) }); } catch (e) { alert(e.message); } recLista(); }); }
+function recAbrir(n) { const g = guardados.find(x => x.numero === n); if (!g || !g.datos) return; R = { ...RDEF, ...g.datos, numero: rpFmt(n) }; try { localStorage.setItem(RK, JSON.stringify(R)); } catch (e) {}
+  const el = $('vRec'); el.querySelectorAll('[data-r]').forEach(i => { const k = i.dataset.r; if (i.type === 'checkbox') i.checked = !!R[k]; else i.value = R[k] ?? ''; }); cargarFirma(); recPintar(); recNumInfo(); el.scrollIntoView({ behavior: 'smooth' }); }
 function recNumInfo() { const i = $('recNumInfo'); if (i) i.textContent = proxNum ? 'Próximo libre: ' + rpFmt(proxNum) + ' (numeración propia, aparte del sistema)' : ''; }
 async function recNuevoNum() { await recProx(); if (proxNum) { R.numero = rpFmt(proxNum); const i = document.querySelector('[data-r=numero]'); if (i) i.value = R.numero; try { localStorage.setItem(RK, JSON.stringify(R)); } catch (e) {} } recNumInfo(); recPintar(); }
 const num = v => { const s = String(v ?? '').trim(); if (!s) return null; const n = Number(s.replace(/\./g, '').replace(',', '.')); return isFinite(n) && /^[\d.,\s-]+$/.test(s) ? n : null; };
@@ -292,15 +308,16 @@ function recibos() {
     + f('anteriores', 'Pagos anteriores') + f('recibido', 'Recibido ahora', 'ph:Vacío = pesos ÷ cotización') + f('pesos', 'Pagado en pesos (opcional)') + f('cot', 'Cotización (pesos por dólar)')
     + f('saldo', 'Saldo pendiente', 'full ph:Vacío = se calcula · o escribí «Según programa»')
     + '<label class="recck full"><input type="checkbox" data-r="firma"> Con firma digital de quien registra</label><label class="recck full"><input type="checkbox" data-r="leyenda"> Leyenda «No constituye factura…»</label><label class="recck full"><input type="checkbox" data-r="duplicado"> Imprimir original y duplicado en la misma hoja</label>'
-    + '</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" type="button" id="recImp">🖨 Imprimir</button><button class="btn ghost" type="button" id="recPdf">⬇ PDF</button><button class="btn ghost tiny" type="button" id="recLimpiar" style="margin-left:auto">Limpiar</button></div></div>'
-    + '<div id="recPrev"></div></div>';
+    + '</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" type="button" id="recImp">🖨 Imprimir</button><button class="btn ghost" type="button" id="recPdf">⬇ PDF</button><button class="btn ghost" type="button" id="recGuardar">💾 Guardar</button><button class="btn ghost tiny" type="button" id="recLimpiar" style="margin-left:auto">Limpiar</button></div></div>'
+    + '<div id="recPrev"></div></div>'
+    + '<div class="panel" style="margin-top:14px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><h3 style="margin:0">📁 Recibos guardados</h3><input id="recBus" placeholder="Buscar por pasajero, viaje o número" style="flex:1;min-width:180px"></div><div id="recGuard"><p class="empty">Cargando…</p></div></div>';
   el.querySelectorAll('[data-r]').forEach(i => { const k = i.dataset.r; if (i.type === 'checkbox') i.checked = !!R[k]; else i.value = R[k] ?? '';
     i.addEventListener(i.tagName === 'SELECT' || i.type === 'checkbox' ? 'change' : 'input', () => { R[k] = i.type === 'checkbox' ? i.checked : i.value; if (k === 'dias' || k === 'salida') { const rg = sumaDias(R.salida, R.dias); if (rg) { R.regreso = rg; el.querySelector('[data-r=regreso]').value = rg; } }
       try { localStorage.setItem(RK, JSON.stringify(R)); } catch (e) {} recPintar(); if (k === 'registrado' || k === 'firma') cargarFirma(); }); });
-  $('recImp').onclick = () => { recImprimir(); recRegistrar(); }; $('recPdf').onclick = async () => { await recPdf(); recRegistrar(); }; $('recSig').onclick = recNuevoNum;
+  $('recImp').onclick = () => { recImprimir(); recRegistrar(); }; $('recPdf').onclick = async () => { await recPdf(); recRegistrar(); }; $('recSig').onclick = recNuevoNum; $('recGuardar').onclick = async () => { if (!rpNum(R.numero)) await recNuevoNum(); if (await recRegistrar()) alert('Guardado como ' + rpFmt(rpNum(R.numero))); }; $('recBus').oninput = e => { recQ = e.target.value; recListaPintar(); };
   $('recLimpiar').onclick = () => { if (!confirm('¿Borrar los datos del recibo?')) return; R = { ...RDEF }; try { localStorage.removeItem(RK); } catch (e) {} el.dataset.ok = ''; recibos(); recNuevoNum(); };
   cargarFirma(); recPintar();
-  recProx().then(() => { if (!rpNum(R.numero)) recNuevoNum(); else recNumInfo(); });
+  recProx().then(() => { if (!rpNum(R.numero)) recNuevoNum(); else recNumInfo(); }); recLista();
 }
 async function cargarFirma() { const n = R.registrado; if (!R.firma || !n || firmas[n] !== undefined) return;
   try { const r = await (await rest('firmas?select=imagen&nombre=eq.' + encodeURIComponent(n))).json(); firmas[n] = (Array.isArray(r) && r[0]?.imagen) || ''; } catch (e) { firmas[n] = ''; } recPintar(); }
