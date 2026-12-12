@@ -387,9 +387,11 @@ almaBuscadorInit('expenseOperation');
 {const o=window.refreshExpenseFiles;if(o)window.refreshExpenseFiles=(...a)=>{const r=o(...a);const s=$('expenseOperation'),v=s?.value;almaBuscadorReset('expenseOperation');if(s&&v)s.value=v;return r}}
 
 /* ---------- 15) Reservas: buscador (file, pasajero, viaje) y filtros ---------- */
+let ALMA_RT=(()=>{try{const v=localStorage.getItem('almaRes.tab');return v===null?'grupal':v}catch(e){return 'grupal'}})();
 function almaReservasFiltradas(){
  const q=almaNorm($('almaResQ')?.value||'').trim(),tipo=$('almaResTipo')?.value||'',est=$('almaResEst')?.value||'';const words=q?q.split(/\s+/):[];
  return state.bookings.filter(b=>{
+  if(ALMA_RT&&b.kind!==ALMA_RT)return false;
   if(tipo==='individual'||tipo==='aereo'||tipo==='grupal'){if(b.kind!==tipo)return false}else if(tipo&&b.groupId!==tipo)return false;
   const st=accountStatus(b);if(est==='abiertas'&&!(st==='Abierta'||st==='Reabierta'))return false;if(est==='saldo'&&!(balance(b)>0.009))return false;if(est==='cerradas'&&st!=='Cerrada')return false;if(est==='baja'&&st!=='Baja')return false;
   const amb=$('almaResAmb')?.value||'';if(amb&&(amb==='-'?almaAmbito(b):almaAmbito(b)!==amb))return false;
@@ -398,9 +400,14 @@ function almaReservasFiltradas(){
   const hay=almaNorm([b.client,...almaViajeros(b).map(i=>almaPax(i)?.name),b.fileNumber,bookingFile(b),g?.fileNumber,g?.name,trip(b),b.owner].join(' '));
   return words.every(w=>hay.includes(w))})}
 function almaResOpciones(){const s=$('almaResTipo');if(!s)return;const v=s.value;
- s.innerHTML='<option value="">Todos los tipos</option><option value="individual">Viajes individuales</option><option value="aereo">Aéreos</option><option value="grupal">Todas las salidas grupales</option>'+state.groups.slice().sort((a,b)=>String(a.departure).localeCompare(String(b.departure))).map(g=>'<option value="'+esc(g.id)+'">'+esc((g.fileNumber?g.fileNumber+' · ':'')+g.name)+'</option>').join('');s.value=[...s.options].some(o=>o.value===v)?v:''}
+ s.style.display=ALMA_RT&&ALMA_RT!=='grupal'?'none':'';
+ s.innerHTML=(ALMA_RT==='grupal'?'<option value="">Todas las salidas grupales</option>':'<option value="">Todos los tipos</option><option value="individual">Viajes individuales</option><option value="aereo">Aéreos</option><option value="grupal">Todas las salidas grupales</option>')+state.groups.slice().sort((a,b)=>String(a.departure).localeCompare(String(b.departure))).map(g=>'<option value="'+esc(g.id)+'">'+esc((g.fileNumber?g.fileNumber+' · ':'')+g.name)+'</option>').join('');s.value=[...s.options].some(o=>o.value===v)?v:''}
 window.almaResFiltrar=()=>renderBookings();
-{const o=renderBookings;renderBookings=(...a)=>{almaResOpciones();const r=o(...a);const n=almaReservasFiltradas().length,t=state.bookings.length,el=$('almaResInfo');if(el)el.textContent=n===t?t+' reservas':n+' de '+t+' reservas';return r}}
+window.almaResTab=t=>{ALMA_RT=t;try{localStorage.setItem('almaRes.tab',t)}catch(e){}const s=$('almaResTipo');if(s)s.value='';renderBookings()};
+function almaResTabs(){let el=$('almaResTabs');const f=document.querySelector('.alma-recfiltros');if(!f)return;if(!el){el=document.createElement('div');el.id='almaResTabs';el.className='alma-restabs';f.before(el)}
+ const n=k=>state.bookings.filter(b=>!k||b.kind===k).length,tabs=[['grupal','👥 Grupales'],['individual','🧳 Individuales']];if(n('aereo')||ALMA_RT==='aereo')tabs.push(['aereo','✈ Aéreos']);tabs.push(['','Todas']);
+ el.innerHTML=tabs.map(([k,l])=>'<button type="button" class="'+(ALMA_RT===k?'on':'')+'" onclick="almaResTab(\''+k+'\')">'+l+' <span>'+n(k)+'</span></button>').join('')}
+{const o=renderBookings;renderBookings=(...a)=>{almaResTabs();almaResOpciones();const r=o(...a);const n=almaReservasFiltradas().length,t=state.bookings.filter(b=>!ALMA_RT||b.kind===ALMA_RT).length,el=$('almaResInfo');if(el)el.textContent=n===t?t+' reservas':n+' de '+t+' reservas';return r}}
 
 // ── Teléfono repetido en la ficha del pasajero: avisa al cargarlo y al guardar ──
 function almaTelClave(v){const d=String(v||'').replace(/\D/g,'');return d.length>=8?d.slice(-8):''}

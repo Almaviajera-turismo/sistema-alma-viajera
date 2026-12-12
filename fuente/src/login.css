@@ -233,4 +233,5 @@ body[data-role="socio"] .alma-nav-vend { display: none !important; }
 .alma-mini{width:100%;border-collapse:collapse;font-size:13px}.alma-mini td{padding:5px 8px;border-top:1px solid #eee;white-space:nowrap}.alma-mini td:nth-child(2){white-space:normal;width:60%}
 
 .alma-adj{display:flex;flex-direction:column;gap:2px;margin:2px 0 6px}.alma-adj small{color:#888}.alma-adj .textlink{font-weight:600;text-align:left}
+.alma-restabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}.alma-restabs button{border:1px solid #ddd6ee;background:#f6f3fb;color:#3d2c6b;border-radius:999px;padding:8px 14px;font-weight:700;font-size:14px;cursor:pointer}.alma-restabs button span{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:999px;background:#e6e0f3;font-size:12px}.alma-restabs button.on{background:#3d2c6b;color:#fff;border-color:#3d2c6b}.alma-restabs button.on span{background:rgba(255,255,255,.22)}
 </style>
