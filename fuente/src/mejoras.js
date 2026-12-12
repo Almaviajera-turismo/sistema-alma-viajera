@@ -1194,3 +1194,14 @@ const ALMA_FIN_PAGES=['tesoreria','caja','proveedores','informes','bitacora','ve
 {const o=window.switchPage;window.switchPage=(id,...a)=>o(window.almaAdmin&&ALMA_FIN_PAGES.includes(id)?'inicio':id,...a)}
 setTimeout(()=>{for(const fn of ['openExpense','openSupplierPayment','commitSupplierPayment','openCashTransfer','saveCommissionRate','payCommission','undoCommission','printReport','openProvider','openProviderProfile','openEditCashMovement','openBankSetup','bankCashMove','openGroupFinance','openGroupExpense','openGroupSupplierPayment','exportGroupFinanceExcel']){
   const o=window[fn];if(typeof o==='function')window[fn]=(...a)=>{if(window.almaAdmin){alert('Eso es de Finanzas: lo manejan los socios.');return}return o(...a)}}},0);
+
+// ── Nombres de personas siempre con mayúscula inicial (María del Carmen Fuertes, D'Amato) ──
+const ALMA_PARTICULAS=new Set(['de','del','la','las','los','y','e','da','das','do','dos','di','van','von','der']);
+function almaNombreProp(v){const t=String(v||'').replace(/\s+/g,' ').trim();if(!t)return String(v||'');
+ return t.split(' ').map((w,i)=>{const lo=w.toLocaleLowerCase('es');if(/\d/.test(w))return w;if(w!==lo&&w!==w.toLocaleUpperCase('es'))return w; // ya tiene mayúsculas mezcladas: respetar
+  if(i>0&&ALMA_PARTICULAS.has(lo))return lo;return lo.replace(/(^|[-'’´(])(\p{L})/gu,(m,a,c)=>a+c.toLocaleUpperCase('es'))}).join(' ')}
+window.almaNombreProp=almaNombreProp;
+const ALMA_NOMBRE_SEL='#passengerForm [name=name],form [name=client],form [name=cliente]';
+function almaNombreFix(el){if(!el||el.type==='hidden'||el.tagName==='SELECT')return;const n=almaNombreProp(el.value);if(n!==el.value)el.value=n}
+document.addEventListener('change',e=>{if(e.target.matches&&e.target.matches(ALMA_NOMBRE_SEL))almaNombreFix(e.target)},true);
+document.addEventListener('submit',e=>{e.target.querySelectorAll&&e.target.querySelectorAll('[name=name],[name=client],[name=cliente]').forEach(el=>{if(el.matches(ALMA_NOMBRE_SEL))almaNombreFix(el)})},true);
