@@ -1214,3 +1214,11 @@ document.addEventListener('submit',e=>{e.target.querySelectorAll&&e.target.query
  let antes=null;
  if(f){f.addEventListener('submit',()=>{antes=state.bookings[0]?.id},true);
   f.addEventListener('submit',()=>{const b=state.bookings[0],ids=(window.__draftCompanions||[]).filter(Boolean);if(b&&b.id!==antes&&b.kind==='aereo'&&ids.length){b.companions=ids.filter(id=>id!==b.passengerId);save();render()}window.__draftCompanions=[];renderDraftCompanions()})}}
+
+// ── «Pasajeros del viaje» (acompañantes): buscador de la base por nombre, DNI o pasaporte ──
+{const o=renderTripPax;renderTripPax=(...a)=>{const r=o(...a);almaBuscadorReset('tripPaxExisting');setTimeout(()=>{const i=$('tripPaxExistingBuscar');if(i&&$('tripPaxDialog')?.open&&matchMedia('(min-width:700px)').matches)i.focus()},50);return r}}
+// ── Aéreos: el titular también se busca en la base de pasajeros ──
+{const f=$('flightForm'),cl=f?.elements.client?.closest('.field');
+ if(f&&cl&&!$('flightExistingPassenger')){cl.insertAdjacentHTML('beforebegin','<label class="field full">Pasajero de la base<select id="flightExistingPassenger"></select></label>');
+  $('flightExistingPassenger').addEventListener('change',e=>{const p=state.passengers.find(x=>x.id===e.target.value);if(p)f.elements.client.value=p.name})}
+ const of=window.openFlight;window.openFlight=(...a)=>{const r=of(...a);const s=$('flightExistingPassenger');if(s){s.innerHTML=passengerOptions();almaBuscadorReset('flightExistingPassenger')}return r}}
