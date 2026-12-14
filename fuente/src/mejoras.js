@@ -1205,3 +1205,12 @@ const ALMA_NOMBRE_SEL='#passengerForm [name=name],form [name=client],form [name=
 function almaNombreFix(el){if(!el||el.type==='hidden'||el.tagName==='SELECT')return;const n=almaNombreProp(el.value);if(n!==el.value)el.value=n}
 document.addEventListener('change',e=>{if(e.target.matches&&e.target.matches(ALMA_NOMBRE_SEL))almaNombreFix(e.target)},true);
 document.addEventListener('submit',e=>{e.target.querySelectorAll&&e.target.querySelectorAll('[name=name],[name=client],[name=cliente]').forEach(el=>{if(el.matches(ALMA_NOMBRE_SEL))almaNombreFix(el)})},true);
+
+// ── Aéreos: acompañantes al registrar la venta (mismo selector que en viajes individuales) ──
+{const f=$('flightForm'),cl=f?.elements.client?.closest('.field');
+ if(f&&cl&&!$('flightCompanions'))cl.insertAdjacentHTML('afterend','<div class="field full"><span>Acompañantes <small class="sub">(viajan en el mismo aéreo)</small></span><div id="flightCompanions" class="sub">Sin acompañantes</div><button type="button" class="btn ghost tiny" style="margin-top:6px;align-self:flex-start" onclick="openTripPassengers(&quot;draft&quot;,&quot;&quot;)">+ Agregar acompañantes</button></div>');
+ const o=renderDraftCompanions;renderDraftCompanions=(...a)=>{o(...a);const el=$('flightCompanions');if(el){const ids=window.__draftCompanions||[];el.innerHTML=ids.length?ids.map(id=>esc(paxName(id))).join(', '):'Sin acompañantes'}};
+ const of=window.openFlight;window.openFlight=(...a)=>{window.__draftCompanions=[];const r=of(...a);renderDraftCompanions();return r};
+ let antes=null;
+ if(f){f.addEventListener('submit',()=>{antes=state.bookings[0]?.id},true);
+  f.addEventListener('submit',()=>{const b=state.bookings[0],ids=(window.__draftCompanions||[]).filter(Boolean);if(b&&b.id!==antes&&b.kind==='aereo'&&ids.length){b.companions=ids.filter(id=>id!==b.passengerId);save();render()}window.__draftCompanions=[];renderDraftCompanions()})}}
