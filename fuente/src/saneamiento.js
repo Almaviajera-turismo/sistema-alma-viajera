@@ -25,7 +25,7 @@ function almaSanCalc(d){const f=d.filas||[],vi=f.filter(x=>x.viaja!==false),no=f
  s.falta=almaSanR2(s.neto-s.pagadoOp-s.saldo+s.devolver);s.resto=almaSanR2(s.neto-s.pagadoOp);s.rent=almaSanR2(s.venta-s.neto);return s}
 async function almaSanCargar(){const body=$('almaSanBody');if(!body)return;
  if(!window.almaSan){body.innerHTML='<p class="empty">Esta sección necesita el sistema en línea.</p>';return}
- try{ALMA_SAN=await window.almaSan.listar()}catch(e){body.innerHTML='<p class="empty">No se pudo cargar: '+esc(e.message)+'</p>';return}
+ try{ALMA_SAN=await window.almaSan.listar();ALMA_SAN.forEach(x=>x.orig=JSON.parse(JSON.stringify(x.datos||{})))}catch(e){body.innerHTML='<p class="empty">No se pudo cargar: '+esc(e.message)+'</p>';return}
  if(!ALMA_SAN.find(x=>x.salida_id===ALMA_SAN_SEL))ALMA_SAN_SEL=ALMA_SAN[0]?.salida_id||'';almaSanRender()}
 window.almaSanVer=id=>{ALMA_SAN_SEL=id;try{localStorage.setItem('almaSan.sel',id)}catch(e){}almaSanRender()};
 function almaSanTabs(){const el=$('almaSanTabs');if(!el)return;el.innerHTML=ALMA_SAN.map(x=>{const g=almaSanGrupo(x.salida_id),s=almaSanCalc(x.datos||{});
@@ -56,13 +56,13 @@ function almaSanRender(){almaSanTabs();const body=$('almaSanBody');if(!body)retu
   +'<div class="alma-san-cards">'+card('Falta cubrir',money(Math.max(0,s.falta),'USD'),s.falta>0?'aunque todos paguen su saldo':'¡Saneada! Sobra '+money(-s.falta,'USD'),s.falta>0?'bad':'ok')
   +card('Neto al operador',money(almaSanR2(s.neto),'USD'),'pagado '+money(s.pagadoOp,'USD')+' · resta '+money(s.resto,'USD'))
   +card('Falta cobrar a pasajeros',money(almaSanR2(s.saldo),'USD'),'venta '+money(s.venta,'USD'))
-  +card('Pagado a la sociedad anterior',money(s.sena,'USD'),'plata que ya no está')
+  +card('Se llevó la sociedad anterior',money(almaSanR2(s.sena+s.devolver),'USD'),'señas que ya no están (incluye las a devolver)')
   +card('A devolver',money(s.devolver,'USD'),'pasajeros que no viajan',s.devolver?'warn':'')
   +card('Ganancia ventas nuevas',money(almaSanR2(s.nue.rent),'USD'),'ya restada de lo que falta')+'</div>'
-  +'<div class="alma-san-bar"><i style="width:'+pct+'%"></i></div><p class="hint" style="margin:4px 0 14px">'+pct+'% cubierto · Según el sistema: '+sis.n+' reservas, venta '+money(almaSanR2(sis.venta),'USD')+', cobrado '+money(almaSanR2(sis.cob),'USD')+' (incluye saldo a favor de la sociedad anterior), saldo '+money(almaSanR2(sis.saldo),'USD')+'. <a href="#" onclick="event.preventDefault();showGroupDetail(\''+x.salida_id+'\')">Ver salida</a></p>'
+  +'<div class="alma-san-bar"><i style="width:'+pct+'%"></i></div><p class="hint" style="margin:4px 0 14px">'+pct+'% cubierto · <b>Cuenta:</b> se llevó la sociedad anterior '+money(almaSanR2(s.sena+s.devolver),'USD')+' − ganancia de la salida '+money(s.rent,'USD')+(s.pagadoOp?' − pagos al operador '+money(s.pagadoOp,'USD'):'')+' = falta cubrir '+money(s.falta,'USD')+'.<br>Según el sistema: '+sis.n+' reservas, venta '+money(almaSanR2(sis.venta),'USD')+', cobrado '+money(almaSanR2(sis.cob),'USD')+' (incluye saldo a favor de la sociedad anterior), saldo '+money(almaSanR2(sis.saldo),'USD')+'. <a href="#" onclick="event.preventDefault();showGroupDetail(\''+x.salida_id+'\')">Ver salida</a></p>'
   +almaSanTabla(d,'her','Pasajeros de la sociedad anterior')+almaSanTabla(d,'new','Ventas nuevas')
   +'<div class="alma-san-2"><div><h3 class="alma-san-h">Cómo cubrir lo que falta <small>ganancia por cada venta nueva</small></h3><div class="tw"><table class="alma-san-t"><thead><tr><th>Tipo</th><th class="r">Venta</th><th class="r">Neto</th><th class="r">Ganancia</th><th class="r">Hacen falta</th><th></th></tr></thead><tbody id="almaSanTar">'+tar+'</tbody></table></div><button class="btn ghost tiny" type="button" onclick="almaSanNuevaTarifa()">+ Tipo</button></div>'
-  +'<div><h3 class="alma-san-h">Pagos al operador <small>se restan de lo que falta</small></h3><div class="tw"><table class="alma-san-t"><thead><tr><th>Fecha</th><th>Operador</th><th class="r">USD</th><th>Detalle</th><th></th></tr></thead><tbody id="almaSanPag">'+pagos+'</tbody><tfoot><tr><td colspan="2"><b>Total</b></td><td class="r"><b>'+money(s.pagadoOp,'USD')+'</b></td><td colspan="2"></td></tr></tfoot></table></div><button class="btn ghost tiny" type="button" onclick="almaSanNuevoPago()">+ Pago</button></div></div>'
+  +'<div><h3 class="alma-san-h">Pagos al operador <small>solo los que se pagan con plata de los socios: se restan de lo que falta</small></h3><div class="tw"><table class="alma-san-t"><thead><tr><th>Fecha</th><th>Operador</th><th class="r">USD</th><th>Detalle</th><th></th></tr></thead><tbody id="almaSanPag">'+pagos+'</tbody><tfoot><tr><td colspan="2"><b>Total</b></td><td class="r"><b>'+money(s.pagadoOp,'USD')+'</b></td><td colspan="2"></td></tr></tfoot></table></div><button class="btn ghost tiny" type="button" onclick="almaSanNuevoPago()">+ Pago</button></div></div>'
   +'<label class="field full" style="margin-top:14px">Notas<textarea id="almaSanNotas" rows="2">'+esc(d.notas||'')+'</textarea></label>'
   +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn ghost tiny" type="button" onclick="almaSanQuitar()">Quitar esta salida de Saneamiento</button></div>';
  body.querySelectorAll('tr[data-id] [data-k]').forEach(i=>i.addEventListener(i.type==='checkbox'?'change':'input',()=>{const f=(d.filas||[]).find(z=>z.id===i.closest('tr').dataset.id);if(!f)return;
@@ -72,7 +72,7 @@ function almaSanRender(){almaSanTabs();const body=$('almaSanBody');if(!body)retu
  $('almaSanNotas').addEventListener('input',e=>{d.notas=e.target.value;almaSanGuardarLuego(x,false,true)})}
 function almaSanSetEstado(t){almaSanEstado=t;const e=$('almaSanEstado');if(e)e.textContent=t}
 function almaSanGuardarLuego(x,ya,sinPintar){almaSanSetEstado('Guardando…');clearTimeout(almaSanTimer);
- almaSanTimer=setTimeout(async()=>{try{await window.almaSan.guardar(x.salida_id,x.datos);almaSanSetEstado('✓ Guardado '+new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}))}catch(e){almaSanSetEstado('⚠ No se guardó: '+e.message)}
+ almaSanTimer=setTimeout(async()=>{try{await almaSanMerge(x);await window.almaSan.guardar(x.salida_id,x.datos);x.orig=JSON.parse(JSON.stringify(x.datos));almaSanSetEstado('✓ Guardado '+new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}))}catch(e){almaSanSetEstado('⚠ No se guardó: '+e.message)}
   if(!sinPintar){const a=document.activeElement,k=a?.dataset?.k||a?.dataset?.tk||a?.dataset?.pk,row=a?.closest('tr'),rid=row?.dataset.id??row?.dataset.t??row?.dataset.p,pos=a?.selectionStart;almaSanRender();
    if(k&&rid!=null){const n=document.querySelector('#almaSanBody tr[data-id="'+rid+'"] [data-k="'+k+'"],#almaSanBody tr[data-t="'+rid+'"] [data-tk="'+k+'"],#almaSanBody tr[data-p="'+rid+'"] [data-pk="'+k+'"]');if(n){n.focus();try{if(pos!=null)n.setSelectionRange(pos,pos)}catch(e){}}}}},ya?50:700)}
 function almaSanActual(){return ALMA_SAN.find(y=>y.salida_id===ALMA_SAN_SEL)}
@@ -89,3 +89,13 @@ window.almaSanAgregar=async()=>{const libres=state.groups.filter(g=>!ALMA_SAN.fi
  try{await window.almaSan.guardar(x.salida_id,x.datos)}catch(e){alert('No se pudo agregar: '+e.message);return}ALMA_SAN.push(x);almaSanVer(g.id)};
 window.almaSanQuitar=async()=>{const x=almaSanActual();if(!x)return;const g=almaSanGrupo(x.salida_id);if(!confirm('¿Quitar «'+(g?.name||'la salida')+'» de Saneamiento? Se borra esta planilla (la salida y sus reservas no se tocan).'))return;
  try{await window.almaSan.borrar(x.salida_id)}catch(e){alert(e.message);return}ALMA_SAN=ALMA_SAN.filter(y=>y!==x);ALMA_SAN_SEL=ALMA_SAN[0]?.salida_id||'';almaSanRender()};
+
+/* Guardado sin pisar a otro socio: se trae la versión del servidor y se le aplican solo los cambios hechos acá desde la última carga */
+async function almaSanMerge(x){let srv;try{srv=(await window.almaSan.listar()).find(y=>y.salida_id===x.salida_id)?.datos}catch(e){return}
+ if(!srv||!x.orig)return;const o=x.orig,l=x.datos,J=v=>JSON.stringify(v??null),m=JSON.parse(JSON.stringify(srv));
+ const oF=new Map((o.filas||[]).map(f=>[f.id,f])),lF=new Map((l.filas||[]).map(f=>[f.id,f]));let filas=(m.filas||[]).filter(f=>!(oF.has(f.id)&&!lF.has(f.id)));
+ for(const f of l.filas||[]){const of=oF.get(f.id),sf=filas.find(z=>z.id===f.id);
+  if(!of){if(!sf)filas.push(JSON.parse(JSON.stringify(f)));continue}
+  if(!sf)continue;for(const k of Object.keys(f))if(J(f[k])!==J(of[k]))sf[k]=f[k]}
+ m.filas=filas;for(const k of ['tarifas','pagosOp','notas'])if(J(l[k])!==J(o[k]))m[k]=l[k];
+ for(const k of Object.keys(l))delete l[k];Object.assign(l,m)}
