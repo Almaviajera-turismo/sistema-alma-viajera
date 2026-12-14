@@ -735,6 +735,24 @@ window.almaBackups = {
     if (!r.ok) throw new Error((await r.text()) || ('error ' + r.status)); return r.json();
   },
 };
+/* Saneamiento de salidas (tabla saneamiento, solo socios): una planilla jsonb por salida */
+window.almaSan = {
+  async h(extra) { return { apikey: CFG.key, Authorization: 'Bearer ' + await token(), ...(extra || {}) }; },
+  async listar() {
+    const r = await fetch(CFG.url + '/rest/v1/saneamiento?select=salida_id,datos,actualizado,actualizado_por', { headers: await this.h() });
+    if (!r.ok) throw new Error((await r.text()) || ('error ' + r.status)); return r.json();
+  },
+  async guardar(salidaId, datos) {
+    const r = await fetch(CFG.url + '/rest/v1/saneamiento?on_conflict=salida_id', { method: 'POST',
+      headers: await this.h({ 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }),
+      body: JSON.stringify({ salida_id: salidaId, datos, actualizado: new Date().toISOString(), actualizado_por: (typeof currentDemoOperator === 'function' ? currentDemoOperator() : null) }) });
+    if (!r.ok) throw new Error((await r.text()) || ('error ' + r.status));
+  },
+  async borrar(salidaId) {
+    const r = await fetch(CFG.url + '/rest/v1/saneamiento?salida_id=eq.' + encodeURIComponent(salidaId), { method: 'DELETE', headers: await this.h({ Prefer: 'return=minimal' }) });
+    if (!r.ok) throw new Error((await r.text()) || ('error ' + r.status));
+  },
+};
 /* Agenda personal (tabla tareas): cada uno ve las suyas y las que asignó; los socios, también las de los vendedores */
 window.almaTareas = {
   async h(extra) { return { apikey: CFG.key, Authorization: 'Bearer ' + await token(), ...(extra || {}) }; },

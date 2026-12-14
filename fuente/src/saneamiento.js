@@ -1,0 +1,91 @@
+/* ---------- 🩺 Saneamiento: salidas con señas cobradas por la sociedad anterior (solo socios) ----------
+   Cada salida tiene una planilla propia (tabla saneamiento, datos jsonb): filas por pasajero, pagos al operador y tarifas.
+   Falta cubrir = neto al operador − pagado al operador − lo que falta cobrar a los pasajeros + lo que hay que devolver. */
+pageTitles.saneamiento='Saneamiento de salidas';
+ALMA_FIN_PAGES.push('saneamiento');
+{const st=document.createElement('style');st.textContent='body.alma-admin [data-page="saneamiento"]{display:none!important}';document.head.appendChild(st)}
+{const fin=document.querySelector('nav [data-page="tesoreria"]')||document.querySelector('[data-page="tesoreria"]');
+ if(fin&&!document.querySelector('[data-page="saneamiento"]')){
+  fin.insertAdjacentHTML('afterend','<button data-page="saneamiento" data-admin-only="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z"/><path d="M9 12h6M12 9v6"/></svg><span>Saneamiento</span></button>');
+  const b=fin.nextElementSibling;b.addEventListener('click',()=>switchPage('saneamiento'));if(window.demoRole==='vendedor')b.style.display='none'}
+ const tes=$('tesoreria');if(tes&&!$('saneamiento'))tes.insertAdjacentHTML('afterend','<section class="page" id="saneamiento"><p class="description">Salidas con señas que cobró la sociedad anterior. Cuánto hay que pagar al operador, cuánto falta cobrar, qué hay que devolver y cuánto falta cubrir para que viajen todos. Solo socios.</p>'
+  +'<div class="panel"><div class="alma-san-top"><div class="alma-restabs" id="almaSanTabs"></div><button class="btn ghost tiny" type="button" onclick="almaSanAgregar()">+ Agregar salida</button></div><div id="almaSanBody"><p class="empty">Cargando…</p></div></div></section>')}
+{const o=window.switchPage;window.switchPage=(id,...a)=>{if(id==='saneamiento'&&!adminOnly())return;const r=o(id,...a);if(id==='saneamiento')almaSanCargar();return r}}
+let ALMA_SAN=[],ALMA_SAN_SEL=(()=>{try{return localStorage.getItem('almaSan.sel')||''}catch(e){return ''}})(),almaSanTimer=null,almaSanEstado='';
+const almaSanN=v=>{const n=Number(String(v??'').replace(',','.'));return isFinite(n)?n:0};
+const almaSanR2=n=>Math.round(n*100)/100;
+function almaSanGrupo(id){return state.groups.find(g=>g.id===id)}
+function almaSanCalc(d){const f=d.filas||[],vi=f.filter(x=>x.viaja!==false),no=f.filter(x=>x.viaja===false);
+ const neto=x=>almaSanN(x.aereo)+almaSanN(x.terrestre)+almaSanN(x.varios);
+ const s={venta:0,sena:0,saldo:0,neto:0,devolver:0,pax:0,her:{venta:0,neto:0,saldo:0},nue:{venta:0,neto:0,rent:0}};
+ for(const x of vi){const p=almaSanN(x.precio),se=almaSanN(x.sena),n=neto(x);s.venta+=p;s.sena+=se;s.saldo+=p-se;s.neto+=n;s.pax+=almaSanN(x.pax)||1;
+  const k=x.bloque==='new'?'nue':'her';s[k].venta+=p;s[k].neto+=n;if(k==='her')s.her.saldo+=p-se;else s.nue.rent+=p-n}
+ for(const x of no)s.devolver+=x.devolver!=null&&x.devolver!==''?almaSanN(x.devolver):almaSanN(x.sena);
+ s.pagadoOp=(d.pagosOp||[]).reduce((t,p)=>t+almaSanN(p.monto),0);
+ s.falta=almaSanR2(s.neto-s.pagadoOp-s.saldo+s.devolver);s.resto=almaSanR2(s.neto-s.pagadoOp);s.rent=almaSanR2(s.venta-s.neto);return s}
+async function almaSanCargar(){const body=$('almaSanBody');if(!body)return;
+ if(!window.almaSan){body.innerHTML='<p class="empty">Esta sección necesita el sistema en línea.</p>';return}
+ try{ALMA_SAN=await window.almaSan.listar()}catch(e){body.innerHTML='<p class="empty">No se pudo cargar: '+esc(e.message)+'</p>';return}
+ if(!ALMA_SAN.find(x=>x.salida_id===ALMA_SAN_SEL))ALMA_SAN_SEL=ALMA_SAN[0]?.salida_id||'';almaSanRender()}
+window.almaSanVer=id=>{ALMA_SAN_SEL=id;try{localStorage.setItem('almaSan.sel',id)}catch(e){}almaSanRender()};
+function almaSanTabs(){const el=$('almaSanTabs');if(!el)return;el.innerHTML=ALMA_SAN.map(x=>{const g=almaSanGrupo(x.salida_id),s=almaSanCalc(x.datos||{});
+ return '<button type="button" class="'+(x.salida_id===ALMA_SAN_SEL?'on':'')+'" onclick="almaSanVer(\''+x.salida_id+'\')">'+esc(g?.name||'Salida')+' <span>'+(s.falta>0?'falta '+money(Math.round(s.falta),'USD'):'✓')+'</span></button>'}).join('')}
+function almaSanSistema(sid){const bs=state.bookings.filter(b=>b.groupId===sid&&accountStatus(b)!=='Baja');
+ const t=bs.reduce((a,b)=>({n:a.n+1,venta:a.venta+total(b),cob:a.cob+paid(b),saldo:a.saldo+balance(b)}),{n:0,venta:0,cob:0,saldo:0});return t}
+const ALMA_SAN_COLS=[['nombre','Pasajero/s','t'],['base','Base','b'],['pax','Pax','n'],['precio','Precio venta','n'],['sena','Pagado soc. anterior','n'],['aereo','Aéreo','n'],['terrestre','Terrestre','n'],['varios','Varios','n']];
+function almaSanFila(x){const n=almaSanN(x.aereo)+almaSanN(x.terrestre)+almaSanN(x.varios),vi=x.viaja!==false,p=almaSanN(x.precio),se=almaSanN(x.sena);
+ const inp=([k,,t])=>t==='b'?'<td><select data-k="'+k+'">'+['SGL','DBL','TPL','CPL'].map(o=>'<option'+(x[k]===o?' selected':'')+'>'+o+'</option>').join('')+'</select></td>'
+  :'<td><input data-k="'+k+'" '+(t==='n'?'inputmode="decimal" class="r" ':'')+'value="'+esc(x[k]??'')+'"'+(k==='nombre'?' style="min-width:170px"':'')+'></td>';
+ return '<tr data-id="'+esc(x.id)+'" class="'+(vi?'':'alma-san-no')+'">'+ALMA_SAN_COLS.map(inp).join('')
+  +'<td class="r"><b>'+money(almaSanR2(vi?p-se:0),'USD')+'</b></td><td class="r">'+money(almaSanR2(vi?n:0),'USD')+'</td><td class="r '+(vi&&p-n<0?'neg':'')+'">'+money(almaSanR2(vi?p-n:0),'USD')+'</td>'
+  +'<td><label class="alma-san-ck"><input type="checkbox" data-k="viaja"'+(vi?' checked':'')+'> viaja</label>'+(vi?'':'<input data-k="devolver" inputmode="decimal" class="r" title="A devolver" placeholder="A devolver" value="'+esc(x.devolver??se)+'">')+'</td>'
+  +'<td><input data-k="obs" value="'+esc(x.obs||'')+'" style="min-width:180px"></td><td><button class="btn ghost tiny" type="button" title="Borrar fila" onclick="almaSanBorrarFila(\''+esc(x.id)+'\')">🗑</button></td></tr>'}
+function almaSanTabla(d,bloque,tit){const fs=(d.filas||[]).filter(x=>(x.bloque==='new'?'new':'her')===bloque),vi=fs.filter(x=>x.viaja!==false);
+ const sum=k=>vi.reduce((t,x)=>t+almaSanN(x[k]),0),neto=vi.reduce((t,x)=>t+almaSanN(x.aereo)+almaSanN(x.terrestre)+almaSanN(x.varios),0);
+ return '<h3 class="alma-san-h">'+tit+' <small>'+vi.length+' fila'+(vi.length===1?'':'s')+' que viajan</small></h3><div class="tw alma-san-tw"><table class="alma-san-t"><thead><tr>'+ALMA_SAN_COLS.map(c=>'<th'+(c[2]==='n'?' class="r"':'')+'>'+c[1]+'</th>').join('')
+  +'<th class="r">Saldo pax</th><th class="r">Neto</th><th class="r">Rentab.</th><th>Estado</th><th>Obs.</th><th></th></tr></thead><tbody>'+fs.map(almaSanFila).join('')
+  +'</tbody><tfoot><tr><td colspan="3"><button class="btn ghost tiny" type="button" onclick="almaSanNuevaFila(\''+bloque+'\')">+ Agregar fila</button></td><td class="r">'+money(sum('precio'),'USD')+'</td><td class="r">'+money(sum('sena'),'USD')+'</td><td colspan="3"></td><td class="r"><b>'+money(almaSanR2(sum('precio')-sum('sena')),'USD')+'</b></td><td class="r">'+money(almaSanR2(neto),'USD')+'</td><td class="r">'+money(almaSanR2(sum('precio')-neto),'USD')+'</td><td colspan="3"></td></tr></tfoot></table></div>'}
+function almaSanRender(){almaSanTabs();const body=$('almaSanBody');if(!body)return;const x=ALMA_SAN.find(y=>y.salida_id===ALMA_SAN_SEL);
+ if(!x){body.innerHTML='<p class="empty">Todavía no hay salidas en saneamiento. Tocá «+ Agregar salida».</p>';return}
+ const d=x.datos||(x.datos={}),s=almaSanCalc(d),g=almaSanGrupo(x.salida_id),sis=almaSanSistema(x.salida_id),pct=s.neto>0?Math.max(0,Math.min(100,Math.round((1-Math.max(0,s.falta)/s.neto)*100))):100;
+ const card=(l,v,h,cls)=>'<div class="alma-san-card '+(cls||'')+'"><span>'+l+'</span><b>'+v+'</b>'+(h?'<small>'+h+'</small>':'')+'</div>';
+ const tar=(d.tarifas||[]).map((t,i)=>{const r=almaSanN(t.venta)-almaSanN(t.neto),k=r>0&&s.falta>0?Math.ceil(s.falta/r):0;
+  return '<tr data-t="'+i+'"><td><input data-tk="tipo" style="min-width:120px" value="'+esc(t.tipo||'')+'"></td><td><input data-tk="venta" class="r" inputmode="decimal" value="'+esc(t.venta??'')+'"></td><td><input data-tk="neto" class="r" inputmode="decimal" value="'+esc(t.neto??'')+'"></td><td class="r">'+money(almaSanR2(r),'USD')+'</td><td class="r"><b>'+(s.falta<=0?'—':k?k+' más':'—')+'</b></td><td><button class="btn ghost tiny" type="button" onclick="almaSanBorrarTarifa('+i+')">🗑</button></td></tr>'}).join('');
+ const pagos=(d.pagosOp||[]).map((p,i)=>'<tr data-p="'+i+'"><td><input type="date" data-pk="fecha" value="'+esc(p.fecha||'')+'"></td><td><input data-pk="operador" value="'+esc(p.operador||'')+'" placeholder="Operador"></td><td><input data-pk="monto" class="r" inputmode="decimal" value="'+esc(p.monto??'')+'"></td><td><input data-pk="nota" value="'+esc(p.nota||'')+'" placeholder="Detalle"></td><td><button class="btn ghost tiny" type="button" onclick="almaSanBorrarPago('+i+')">🗑</button></td></tr>').join('');
+ body.innerHTML='<div class="alma-san-head"><div><h2 style="margin:0">'+esc(g?.name||'Salida')+'</h2><span class="sub">'+esc(g?.fileNumber||'')+(g?.departure?' · sale '+fmt(g.departure):'')+' · '+s.pax+' pasajeros viajan</span></div><span class="sub" id="almaSanEstado">'+esc(almaSanEstado)+'</span></div>'
+  +'<div class="alma-san-cards">'+card('Falta cubrir',money(Math.max(0,s.falta),'USD'),s.falta>0?'aunque todos paguen su saldo':'¡Saneada! Sobra '+money(-s.falta,'USD'),s.falta>0?'bad':'ok')
+  +card('Neto al operador',money(almaSanR2(s.neto),'USD'),'pagado '+money(s.pagadoOp,'USD')+' · resta '+money(s.resto,'USD'))
+  +card('Falta cobrar a pasajeros',money(almaSanR2(s.saldo),'USD'),'venta '+money(s.venta,'USD'))
+  +card('Pagado a la sociedad anterior',money(s.sena,'USD'),'plata que ya no está')
+  +card('A devolver',money(s.devolver,'USD'),'pasajeros que no viajan',s.devolver?'warn':'')
+  +card('Ganancia ventas nuevas',money(almaSanR2(s.nue.rent),'USD'),'ya restada de lo que falta')+'</div>'
+  +'<div class="alma-san-bar"><i style="width:'+pct+'%"></i></div><p class="hint" style="margin:4px 0 14px">'+pct+'% cubierto · Según el sistema: '+sis.n+' reservas, venta '+money(almaSanR2(sis.venta),'USD')+', cobrado '+money(almaSanR2(sis.cob),'USD')+' (incluye saldo a favor de la sociedad anterior), saldo '+money(almaSanR2(sis.saldo),'USD')+'. <a href="#" onclick="event.preventDefault();showGroupDetail(\''+x.salida_id+'\')">Ver salida</a></p>'
+  +almaSanTabla(d,'her','Pasajeros de la sociedad anterior')+almaSanTabla(d,'new','Ventas nuevas')
+  +'<div class="alma-san-2"><div><h3 class="alma-san-h">Cómo cubrir lo que falta <small>ganancia por cada venta nueva</small></h3><div class="tw"><table class="alma-san-t"><thead><tr><th>Tipo</th><th class="r">Venta</th><th class="r">Neto</th><th class="r">Ganancia</th><th class="r">Hacen falta</th><th></th></tr></thead><tbody id="almaSanTar">'+tar+'</tbody></table></div><button class="btn ghost tiny" type="button" onclick="almaSanNuevaTarifa()">+ Tipo</button></div>'
+  +'<div><h3 class="alma-san-h">Pagos al operador <small>se restan de lo que falta</small></h3><div class="tw"><table class="alma-san-t"><thead><tr><th>Fecha</th><th>Operador</th><th class="r">USD</th><th>Detalle</th><th></th></tr></thead><tbody id="almaSanPag">'+pagos+'</tbody><tfoot><tr><td colspan="2"><b>Total</b></td><td class="r"><b>'+money(s.pagadoOp,'USD')+'</b></td><td colspan="2"></td></tr></tfoot></table></div><button class="btn ghost tiny" type="button" onclick="almaSanNuevoPago()">+ Pago</button></div></div>'
+  +'<label class="field full" style="margin-top:14px">Notas<textarea id="almaSanNotas" rows="2">'+esc(d.notas||'')+'</textarea></label>'
+  +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn ghost tiny" type="button" onclick="almaSanQuitar()">Quitar esta salida de Saneamiento</button></div>';
+ body.querySelectorAll('tr[data-id] [data-k]').forEach(i=>i.addEventListener(i.type==='checkbox'?'change':'input',()=>{const f=(d.filas||[]).find(z=>z.id===i.closest('tr').dataset.id);if(!f)return;
+  f[i.dataset.k]=i.type==='checkbox'?i.checked:i.value;almaSanGuardarLuego(x,i.type==='checkbox'||i.tagName==='SELECT')}));
+ body.querySelectorAll('tr[data-t] [data-tk]').forEach(i=>i.addEventListener('input',()=>{d.tarifas[+i.closest('tr').dataset.t][i.dataset.tk]=i.value;almaSanGuardarLuego(x)}));
+ body.querySelectorAll('tr[data-p] [data-pk]').forEach(i=>i.addEventListener(i.type==='date'?'change':'input',()=>{d.pagosOp[+i.closest('tr').dataset.p][i.dataset.pk]=i.value;almaSanGuardarLuego(x)}));
+ $('almaSanNotas').addEventListener('input',e=>{d.notas=e.target.value;almaSanGuardarLuego(x,false,true)})}
+function almaSanSetEstado(t){almaSanEstado=t;const e=$('almaSanEstado');if(e)e.textContent=t}
+function almaSanGuardarLuego(x,ya,sinPintar){almaSanSetEstado('Guardando…');clearTimeout(almaSanTimer);
+ almaSanTimer=setTimeout(async()=>{try{await window.almaSan.guardar(x.salida_id,x.datos);almaSanSetEstado('✓ Guardado '+new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}))}catch(e){almaSanSetEstado('⚠ No se guardó: '+e.message)}
+  if(!sinPintar){const a=document.activeElement,k=a?.dataset?.k||a?.dataset?.tk||a?.dataset?.pk,row=a?.closest('tr'),rid=row?.dataset.id??row?.dataset.t??row?.dataset.p,pos=a?.selectionStart;almaSanRender();
+   if(k&&rid!=null){const n=document.querySelector('#almaSanBody tr[data-id="'+rid+'"] [data-k="'+k+'"],#almaSanBody tr[data-t="'+rid+'"] [data-tk="'+k+'"],#almaSanBody tr[data-p="'+rid+'"] [data-pk="'+k+'"]');if(n){n.focus();try{if(pos!=null)n.setSelectionRange(pos,pos)}catch(e){}}}}},ya?50:700)}
+function almaSanActual(){return ALMA_SAN.find(y=>y.salida_id===ALMA_SAN_SEL)}
+window.almaSanNuevaFila=b=>{const x=almaSanActual();if(!x)return;(x.datos.filas||(x.datos.filas=[])).push({id:'f'+Date.now().toString(36),bloque:b,nombre:'',base:'DBL',pax:1,precio:'',sena:b==='new'?0:'',aereo:'',terrestre:'',varios:'',viaja:true,obs:''});almaSanRender();almaSanGuardarLuego(x,true,true);
+ const fs=document.querySelectorAll('#almaSanBody tr[data-id] [data-k="nombre"]');fs[fs.length-1]?.focus()};
+window.almaSanBorrarFila=id=>{const x=almaSanActual();const f=x?.datos.filas.find(z=>z.id===id);if(!f||!confirm('¿Borrar la fila «'+(f.nombre||'sin nombre')+'»?'))return;x.datos.filas=x.datos.filas.filter(z=>z.id!==id);almaSanRender();almaSanGuardarLuego(x,true,true)};
+window.almaSanNuevaTarifa=()=>{const x=almaSanActual();if(!x)return;(x.datos.tarifas||(x.datos.tarifas=[])).push({tipo:'',venta:'',neto:''});almaSanRender();almaSanGuardarLuego(x,true,true)};
+window.almaSanBorrarTarifa=i=>{const x=almaSanActual();if(!x)return;x.datos.tarifas.splice(i,1);almaSanRender();almaSanGuardarLuego(x,true,true)};
+window.almaSanNuevoPago=()=>{const x=almaSanActual();if(!x)return;(x.datos.pagosOp||(x.datos.pagosOp=[])).push({fecha:today(),operador:'',monto:'',nota:''});almaSanRender();almaSanGuardarLuego(x,true,true)};
+window.almaSanBorrarPago=i=>{const x=almaSanActual();if(!x||!confirm('¿Borrar este pago al operador?'))return;x.datos.pagosOp.splice(i,1);almaSanRender();almaSanGuardarLuego(x,true,true)};
+window.almaSanAgregar=async()=>{const libres=state.groups.filter(g=>!ALMA_SAN.find(x=>x.salida_id===g.id));if(!libres.length){alert('Todas las salidas ya están en Saneamiento.');return}
+ const op=prompt('¿Qué salida agregás? Escribí el número:\n'+libres.map((g,i)=>(i+1)+'. '+g.name+(g.fileNumber?' ('+g.fileNumber+')':'')).join('\n'));const g=libres[Number(op)-1];if(!g)return;
+ const x={salida_id:g.id,datos:{filas:[],pagosOp:[],tarifas:[{tipo:'Single',venta:'',neto:''},{tipo:'Doble (c/u)',venta:'',neto:''}],notas:''}};
+ try{await window.almaSan.guardar(x.salida_id,x.datos)}catch(e){alert('No se pudo agregar: '+e.message);return}ALMA_SAN.push(x);almaSanVer(g.id)};
+window.almaSanQuitar=async()=>{const x=almaSanActual();if(!x)return;const g=almaSanGrupo(x.salida_id);if(!confirm('¿Quitar «'+(g?.name||'la salida')+'» de Saneamiento? Se borra esta planilla (la salida y sus reservas no se tocan).'))return;
+ try{await window.almaSan.borrar(x.salida_id)}catch(e){alert(e.message);return}ALMA_SAN=ALMA_SAN.filter(y=>y!==x);ALMA_SAN_SEL=ALMA_SAN[0]?.salida_id||'';almaSanRender()};
