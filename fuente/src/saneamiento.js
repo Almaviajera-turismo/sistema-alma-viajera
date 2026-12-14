@@ -17,12 +17,12 @@ const almaSanR2=n=>Math.round(n*100)/100;
 function almaSanGrupo(id){return state.groups.find(g=>g.id===id)}
 function almaSanCalc(d){const f=d.filas||[],vi=f.filter(x=>x.viaja!==false),no=f.filter(x=>x.viaja===false);
  const neto=x=>almaSanN(x.aereo)+almaSanN(x.terrestre)+almaSanN(x.varios);
- const s={venta:0,sena:0,saldo:0,neto:0,devolver:0,pax:0,her:{venta:0,neto:0,saldo:0},nue:{venta:0,neto:0,rent:0}};
- for(const x of vi){const p=almaSanN(x.precio),se=almaSanN(x.sena),n=neto(x);s.venta+=p;s.sena+=se;s.saldo+=p-se;s.neto+=n;s.pax+=almaSanN(x.pax)||1;
-  const k=x.bloque==='new'?'nue':'her';s[k].venta+=p;s[k].neto+=n;if(k==='her')s.her.saldo+=p-se;else s.nue.rent+=p-n}
- for(const x of no)s.devolver+=x.devolver!=null&&x.devolver!==''?almaSanN(x.devolver):almaSanN(x.sena);
+ const s={venta:0,sena:0,alma:0,saldo:0,neto:0,devolver:0,pax:0,her:{venta:0,neto:0,saldo:0},nue:{venta:0,neto:0,rent:0}};
+ for(const x of vi){const p=almaSanN(x.precio),se=almaSanN(x.sena),al=almaSanN(x.alma),n=neto(x);s.venta+=p;s.sena+=se;s.alma+=al;s.saldo+=p-se-al;s.neto+=n;s.pax+=almaSanN(x.pax)||1;
+  const k=x.bloque==='new'?'nue':'her';s[k].venta+=p;s[k].neto+=n;if(k==='her')s.her.saldo+=p-se-al;else s.nue.rent+=p-n}
+ for(const x of no){s.alma+=almaSanN(x.alma);s.devolver+=x.devolver!=null&&x.devolver!==''?almaSanN(x.devolver):almaSanN(x.sena)}
  s.pagadoOp=(d.pagosOp||[]).reduce((t,p)=>t+almaSanN(p.monto),0);
- s.falta=almaSanR2(s.neto-s.pagadoOp-s.saldo+s.devolver);s.resto=almaSanR2(s.neto-s.pagadoOp);s.rent=almaSanR2(s.venta-s.neto);return s}
+ s.falta=almaSanR2(s.neto-s.pagadoOp-s.saldo-s.alma+s.devolver);s.resto=almaSanR2(s.neto-s.pagadoOp);s.rent=almaSanR2(s.venta-s.neto);return s}
 async function almaSanCargar(){const body=$('almaSanBody');if(!body)return;
  if(!window.almaSan){body.innerHTML='<p class="empty">Esta sección necesita el sistema en línea.</p>';return}
  try{ALMA_SAN=await window.almaSan.listar();ALMA_SAN.forEach(x=>x.orig=JSON.parse(JSON.stringify(x.datos||{})))}catch(e){body.innerHTML='<p class="empty">No se pudo cargar: '+esc(e.message)+'</p>';return}
@@ -32,8 +32,8 @@ function almaSanTabs(){const el=$('almaSanTabs');if(!el)return;el.innerHTML=ALMA
  return '<button type="button" class="'+(x.salida_id===ALMA_SAN_SEL?'on':'')+'" onclick="almaSanVer(\''+x.salida_id+'\')">'+esc(g?.name||'Salida')+' <span>'+(s.falta>0?'falta '+money(Math.round(s.falta),'USD'):'✓')+'</span></button>'}).join('')}
 function almaSanSistema(sid){const bs=state.bookings.filter(b=>b.groupId===sid&&accountStatus(b)!=='Baja');
  const t=bs.reduce((a,b)=>({n:a.n+1,venta:a.venta+total(b),cob:a.cob+paid(b),saldo:a.saldo+balance(b)}),{n:0,venta:0,cob:0,saldo:0});return t}
-const ALMA_SAN_COLS=[['nombre','Pasajero/s','t'],['base','Base','b'],['pax','Pax','n'],['precio','Precio venta','n'],['sena','Pagado soc. anterior','n'],['aereo','Aéreo','n'],['terrestre','Terrestre','n'],['varios','Varios','n']];
-function almaSanFila(x){const n=almaSanN(x.aereo)+almaSanN(x.terrestre)+almaSanN(x.varios),vi=x.viaja!==false,p=almaSanN(x.precio),se=almaSanN(x.sena);
+const ALMA_SAN_COLS=[['nombre','Pasajero/s','t'],['base','Base','b'],['pax','Pax','n'],['precio','Precio venta','n'],['sena','Pag. soc. anterior','n'],['alma','Alma Global','n'],['aereo','Aéreo','n'],['terrestre','Terrestre','n'],['varios','Varios','n']];
+function almaSanFila(x){const n=almaSanN(x.aereo)+almaSanN(x.terrestre)+almaSanN(x.varios),vi=x.viaja!==false,p=almaSanN(x.precio),se=almaSanN(x.sena)+almaSanN(x.alma);
  const inp=([k,,t])=>t==='b'?'<td><select data-k="'+k+'">'+['SGL','DBL','TPL','CPL'].map(o=>'<option'+(x[k]===o?' selected':'')+'>'+o+'</option>').join('')+'</select></td>'
   :'<td><input data-k="'+k+'" '+(t==='n'?'inputmode="decimal" class="r" ':'')+'value="'+esc(x[k]??'')+'"'+(k==='nombre'?' style="min-width:170px"':'')+'></td>';
  return '<tr data-id="'+esc(x.id)+'" class="'+(vi?'':'alma-san-no')+'">'+ALMA_SAN_COLS.map(inp).join('')
@@ -44,7 +44,7 @@ function almaSanTabla(d,bloque,tit){const fs=(d.filas||[]).filter(x=>(x.bloque==
  const sum=k=>vi.reduce((t,x)=>t+almaSanN(x[k]),0),neto=vi.reduce((t,x)=>t+almaSanN(x.aereo)+almaSanN(x.terrestre)+almaSanN(x.varios),0);
  return '<h3 class="alma-san-h">'+tit+' <small>'+vi.length+' fila'+(vi.length===1?'':'s')+' que viajan</small></h3><div class="tw alma-san-tw"><table class="alma-san-t"><thead><tr>'+ALMA_SAN_COLS.map(c=>'<th'+(c[2]==='n'?' class="r"':'')+'>'+c[1]+'</th>').join('')
   +'<th class="r">Saldo pax</th><th class="r">Neto</th><th class="r">Rentab.</th><th>Estado</th><th>Obs.</th><th></th></tr></thead><tbody>'+fs.map(almaSanFila).join('')
-  +'</tbody><tfoot><tr><td colspan="3"><button class="btn ghost tiny" type="button" onclick="almaSanNuevaFila(\''+bloque+'\')">+ Agregar fila</button></td><td class="r">'+money(sum('precio'),'USD')+'</td><td class="r">'+money(sum('sena'),'USD')+'</td><td colspan="3"></td><td class="r"><b>'+money(almaSanR2(sum('precio')-sum('sena')),'USD')+'</b></td><td class="r">'+money(almaSanR2(neto),'USD')+'</td><td class="r">'+money(almaSanR2(sum('precio')-neto),'USD')+'</td><td colspan="3"></td></tr></tfoot></table></div>'}
+  +'</tbody><tfoot><tr><td colspan="3"><button class="btn ghost tiny" type="button" onclick="almaSanNuevaFila(\''+bloque+'\')">+ Agregar fila</button></td><td class="r">'+money(sum('precio'),'USD')+'</td><td class="r">'+money(sum('sena'),'USD')+'</td><td class="r">'+money(sum('alma'),'USD')+'</td><td colspan="3"></td><td class="r"><b>'+money(almaSanR2(sum('precio')-sum('sena')-sum('alma')),'USD')+'</b></td><td class="r">'+money(almaSanR2(neto),'USD')+'</td><td class="r">'+money(almaSanR2(sum('precio')-neto),'USD')+'</td><td colspan="3"></td></tr></tfoot></table></div>'}
 function almaSanRender(){almaSanTabs();const body=$('almaSanBody');if(!body)return;const x=ALMA_SAN.find(y=>y.salida_id===ALMA_SAN_SEL);
  if(!x){body.innerHTML='<p class="empty">Todavía no hay salidas en saneamiento. Tocá «+ Agregar salida».</p>';return}
  const d=x.datos||(x.datos={}),s=almaSanCalc(d),g=almaSanGrupo(x.salida_id),sis=almaSanSistema(x.salida_id),pct=s.neto>0?Math.max(0,Math.min(100,Math.round((1-Math.max(0,s.falta)/s.neto)*100))):100;
@@ -57,6 +57,7 @@ function almaSanRender(){almaSanTabs();const body=$('almaSanBody');if(!body)retu
   +card('Neto al operador',money(almaSanR2(s.neto),'USD'),'pagado '+money(s.pagadoOp,'USD')+' · resta '+money(s.resto,'USD'))
   +card('Falta cobrar a pasajeros',money(almaSanR2(s.saldo),'USD'),'venta '+money(s.venta,'USD'))
   +card('Se llevó la sociedad anterior',money(almaSanR2(s.sena+s.devolver),'USD'),'señas que ya no están (incluye las a devolver)')
+  +card('Cobrado por Alma Global',money(almaSanR2(s.alma),'USD'),'plata que entró en la empresa nueva')
   +card('A devolver',money(s.devolver,'USD'),'pasajeros que no viajan',s.devolver?'warn':'')
   +card('Ganancia ventas nuevas',money(almaSanR2(s.nue.rent),'USD'),'ya restada de lo que falta')+'</div>'
   +'<div class="alma-san-bar"><i style="width:'+pct+'%"></i></div><p class="hint" style="margin:4px 0 14px">'+pct+'% cubierto · <b>Cuenta:</b> se llevó la sociedad anterior '+money(almaSanR2(s.sena+s.devolver),'USD')+' − ganancia de la salida '+money(s.rent,'USD')+(s.pagadoOp?' − pagos al operador '+money(s.pagadoOp,'USD'):'')+' = falta cubrir '+money(s.falta,'USD')+'.<br>Según el sistema: '+sis.n+' reservas, venta '+money(almaSanR2(sis.venta),'USD')+', cobrado '+money(almaSanR2(sis.cob),'USD')+' (incluye saldo a favor de la sociedad anterior), saldo '+money(almaSanR2(sis.saldo),'USD')+'. <a href="#" onclick="event.preventDefault();showGroupDetail(\''+x.salida_id+'\')">Ver salida</a></p>'
@@ -76,7 +77,7 @@ function almaSanGuardarLuego(x,ya,sinPintar){almaSanSetEstado('Guardando…');cl
   if(!sinPintar){const a=document.activeElement,k=a?.dataset?.k||a?.dataset?.tk||a?.dataset?.pk,row=a?.closest('tr'),rid=row?.dataset.id??row?.dataset.t??row?.dataset.p,pos=a?.selectionStart;almaSanRender();
    if(k&&rid!=null){const n=document.querySelector('#almaSanBody tr[data-id="'+rid+'"] [data-k="'+k+'"],#almaSanBody tr[data-t="'+rid+'"] [data-tk="'+k+'"],#almaSanBody tr[data-p="'+rid+'"] [data-pk="'+k+'"]');if(n){n.focus();try{if(pos!=null)n.setSelectionRange(pos,pos)}catch(e){}}}}},ya?50:700)}
 function almaSanActual(){return ALMA_SAN.find(y=>y.salida_id===ALMA_SAN_SEL)}
-window.almaSanNuevaFila=b=>{const x=almaSanActual();if(!x)return;(x.datos.filas||(x.datos.filas=[])).push({id:'f'+Date.now().toString(36),bloque:b,nombre:'',base:'DBL',pax:1,precio:'',sena:b==='new'?0:'',aereo:'',terrestre:'',varios:'',viaja:true,obs:''});almaSanRender();almaSanGuardarLuego(x,true,true);
+window.almaSanNuevaFila=b=>{const x=almaSanActual();if(!x)return;(x.datos.filas||(x.datos.filas=[])).push({id:'f'+Date.now().toString(36),bloque:b,nombre:'',base:'DBL',pax:1,precio:'',sena:b==='new'?0:'',alma:0,aereo:'',terrestre:'',varios:'',viaja:true,obs:''});almaSanRender();almaSanGuardarLuego(x,true,true);
  const fs=document.querySelectorAll('#almaSanBody tr[data-id] [data-k="nombre"]');fs[fs.length-1]?.focus()};
 window.almaSanBorrarFila=id=>{const x=almaSanActual();const f=x?.datos.filas.find(z=>z.id===id);if(!f||!confirm('¿Borrar la fila «'+(f.nombre||'sin nombre')+'»?'))return;x.datos.filas=x.datos.filas.filter(z=>z.id!==id);almaSanRender();almaSanGuardarLuego(x,true,true)};
 window.almaSanNuevaTarifa=()=>{const x=almaSanActual();if(!x)return;(x.datos.tarifas||(x.datos.tarifas=[])).push({tipo:'',venta:'',neto:''});almaSanRender();almaSanGuardarLuego(x,true,true)};
