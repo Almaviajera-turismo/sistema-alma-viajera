@@ -57,7 +57,7 @@ window.almaSolicitud=id=>{
  const room=g?(g.rooms||[]).find(r=>r.id===b.roomId):null;
  const hab=b.room||b.roomType||room?.type||'';
  const acomp=almaSolAcomp(b),npax=1+acomp.length,tot=total(b);
- const porPersona=b.kind==='grupal'?(Number(b.basePrice||0)||tot/almaViajeros(b).length):tot/Math.max(1,almaViajeros(b).length);
+ const porPersona=b.kind==='grupal'?tot:tot/Math.max(1,almaViajeros(b).length); // grupal: cada pasajero tiene su cuenta → su tarifa con suplementos (single, impuestos, gastos, extensiones)
  const hoy=new Date().toLocaleDateString('es-AR',{day:'numeric',month:'long',year:'numeric'});
  const asist=b.solAssist||'';
  const filas=[];for(let i=0;i<Math.max(6,acomp.length);i++){const a=acomp[i];
@@ -81,7 +81,7 @@ window.almaSolicitud=id=>{
   +'<div class="f"><span class="k">CUIL o CUIT:</span>'+almaSolEd('_cu',p.cuil,300)+'</div>'
   +'<div style="margin-top:14px"><span class="lab">PERSONAS QUE ACOMPAÑAN:</span></div>'
   +'<div class="box" style="margin-top:8px"><table><thead><tr><th style="width:36%">Apellido y Nombre/s</th><th>Tipo y NºDNI-<br>CUIL O CUIT</th><th style="width:15%">Fecha de<br>Nacimiento</th><th style="width:17%">Nacionalidad</th></tr></thead><tbody>'+filas.join('')+'</tbody></table></div>'
-  +'<div class="box" style="width:58%;margin-top:14px"><div class="row"><div class="cell"><span class="k">PRECIO POR PERSONA: </span><span class="v">'+money(porPersona,c)+'</span></div></div><div class="row"><div class="cell"><span class="k">TOTAL A ABONAR: </span><span class="v">'+money(tot,c)+(npax>1&&b.kind==='grupal'&&tot<porPersona*npax-0.01?' <span style="font-weight:400;font-size:10.5px">(esta cuenta; los acompañantes tienen la suya)</span>':'')+'</span></div></div></div>'
+  +'<div class="box" style="width:58%;margin-top:14px"><div class="row"><div class="cell"><span class="k">PRECIO POR PERSONA: </span><span class="v">'+money(porPersona,c)+'</span></div></div><div class="row"><div class="cell"><span class="k">TOTAL A ABONAR: </span><span class="v">'+money(tot,c)+(npax>1&&b.kind==='grupal'?' <span style="font-weight:400;font-size:10.5px">(esta cuenta; los acompañantes tienen la suya)</span>':'')+'</span></div></div></div>'
   +'<div style="margin-top:14px"><span class="lab" style="font-size:12px">DE CONOCIMIENTO DEL PASAJERO:</span></div>'
   +'<div class="legal" style="margin-top:6px">Al efectuar la contratación de nuestros servicios, acepta y declara conocer nuestras <i>Condiciones Generales</i>, (a su disposición), y Particulares de cada destino.<br>*Cancelación de Reserva:<br>-Por pedido de los pasajeros cualquiera fuere la razón que la originase incluirá gastos de cancelación, sujeta a los términos de las Condiciones Generales.<br>-Si por causas ajenas a los pasajeros y a Alma Viajera E.V.T en el marco de la situación sanitaria y relacionado con lo que se establece en el ámbito nacional y/o provincial, se produjere la cancelación de los servicios, los montos abonados quedarán como crédito para futuras reservas al destino y servicio siendo aplicable oportunamente la tarifa que correspondiere para la nueva fecha de viaje.<br><br><i>-La presente solicitud tendrá validez presentándose firmada y completa.</i></div>'
   +'<div class="firma"><span>Firma</span></div>'
