@@ -1,5 +1,6 @@
 /* Alma Viajera · Ficha de la salida grupal (pestaña «Ficha de la salida») y «✎ Editar salida».
    Se inserta dentro del script principal (build.py). */
+function almaNochesAloj(g,a,b){if(g&&g.nights!==''&&g.nights!=null&&!isNaN(Number(g.nights)))return Number(g.nights);return almaNoches(a,b)}
 function almaNoches(a,b){if(!a||!b)return null;const d=Math.round((Date.parse(b)-Date.parse(a))/864e5);return d>=0?d:null}
 function almaFila(k,v){return '<div class="alma-ff"><span>'+k+'</span><b>'+v+'</b></div>'}
 window.almaRenderGroupFicha=()=>{
@@ -16,7 +17,7 @@ window.almaRenderGroupFicha=()=>{
   +almaFila('Nacional / internacional',esc(g.scope||'Sin indicar'))
   +almaFila('Salida',fmt(g.departure)||'—')
   +almaFila('Regreso',fmt(g.returnDate)||'—')
-  +almaFila('Duración',n==null?'—':(n+1)+' días · '+n+' noches')
+  +almaFila('Duración',n==null?'—':(n+1)+' días · '+almaNochesAloj(g,g.departure,g.returnDate)+' noches de alojamiento'+(g.nights!==''&&g.nights!=null?'':' (calculadas)'))
   +almaFila('Precio por pasajero',money(g.price,c))
   +almaFila('Impuestos por pasajero',money(Number(g.taxes||0),c))
   +almaFila('Gastos administrativos por pasajero',money(Number(g.adminFee||0),c))

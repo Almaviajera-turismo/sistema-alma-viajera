@@ -41,7 +41,7 @@ window.almaVerReserva=id=>{
   +(payable(b)?'<button type="button" class="btn tiny" onclick="closeDialog(&quot;almaVerResDialog&quot;);openPayment(&quot;'+b.id+'&quot;)">Cobrar</button>':'')
   +'</div></div><p class="hint">'+esc(trip(b))+' · File '+esc(bookingFile(b))+' · '+tipo+' · '+accountChip(b)+'</p>';
  // Datos del viaje
- const noches=salida&&regreso?Math.round((Date.parse(regreso)-Date.parse(salida))/864e5):null;
+ const noches=g?almaNochesAloj(g,salida,regreso):(salida&&regreso?Math.round((Date.parse(regreso)-Date.parse(salida))/864e5):null);
  h+='<h4>Datos del viaje</h4><div class="alma-ficha-grid">'
   +almaVRFila('File',esc(bookingFile(b)))
   +almaVRFila('Viaje',esc(trip(b)))

@@ -53,7 +53,7 @@ window.almaSolicitud=id=>{
  const b=findBooking(id);if(!b)return;almaSolId=id;
  const g=b.kind==='grupal'?findGroup(b.groupId):null,c=cur(b),p=state.passengers.find(x=>x.id===b.passengerId)||{name:b.client};
  const sal=g?g.departure:b.departure,reg=g?g.returnDate:b.returnDate;
- const noches=sal&&reg?Math.round((Date.parse(reg)-Date.parse(sal))/864e5):null;
+ const noches=g?almaNochesAloj(g,sal,reg):(sal&&reg?Math.round((Date.parse(reg)-Date.parse(sal))/864e5):null);
  const room=g?(g.rooms||[]).find(r=>r.id===b.roomId):null;
  const hab=b.room||b.roomType||room?.type||'';
  const acomp=almaSolAcomp(b),npax=1+acomp.length,tot=total(b);
@@ -108,3 +108,13 @@ window.almaSolPdf=async()=>{almaSolGuardar();const b=findBooking(almaSolId);
    const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:'portrait'});let w=200,h=cv.height*w/cv.width;if(h>287){w=w*287/h;h=287}
    doc.addImage(cv.toDataURL('image/jpeg',0.92),'JPEG',(210-w)/2,5,w,h);doc.save('Solicitud de reserva - '+String(b?.client||'pasajero').replace(/[\\/:*?"<>|]/g,'')+'.pdf')}finally{box.remove()}
  }catch(e){alert('No se pudo generar el PDF: '+e.message)}};
+
+/* Salida grupal: noches de alojamiento a mano (en bus pueden ser menos que los días del viaje). Vacío = se calculan por las fechas */
+{const f=$('groupForm'),rd=f?.elements.returnDate?.closest('label');
+ if(rd&&!f.elements.nights)rd.insertAdjacentHTML('afterend','<label class="field">Noches de alojamiento<input name="nights" type="number" min="0" step="1" placeholder="Por las fechas"><small class="hint" id="almaNightsHint">Si viajan en bus pueden ser menos que los días del viaje. Vacío = se calculan por las fechas.</small></label>');
+ const hint=()=>{const h=$('almaNightsHint'),n=almaNoches(f.elements.departure.value,f.elements.returnDate.value);if(h)h.textContent=(n!=null?'Por las fechas serían '+n+' noches · ':'')+'en bus pueden ser menos. Vacío = se calculan por las fechas.'};
+ ['departure','returnDate'].forEach(k=>f?.elements[k]?.addEventListener('change',hint));
+ {const o=window.openGroup;window.openGroup=(...a)=>{const r=o(...a);if(f?.elements.nights){f.elements.nights.value='';hint()}return r}}
+ {const o=window.almaEditarSalida;window.almaEditarSalida=id=>{o(id);const g=findGroup(id);if(g&&f?.elements.nights&&window.__almaEditGroup===id){f.elements.nights.value=g.nights??'';hint()}}}
+ document.addEventListener('submit',e=>{if(e.target?.id!=='groupForm')return;const id=window.__almaEditGroup,v=f.elements.nights?.value??'',nv=v===''?'':Number(v);
+  setTimeout(()=>{if($('groupDialog')?.open)return;const g=id?findGroup(id):state.groups[state.groups.length-1];if(!g)return;if((g.nights??'')!==nv){g.nights=nv;save();render();if(window.currentGroupDetail===g.id)renderGroupDetail()}},0)},true)}
