@@ -549,6 +549,8 @@ fsub("transport:b.transport||'Según programa',hotel:b.hotel||'Según programa',
 # Aéreos: acompañantes en la lista (botón 👥 Pasajeros y nombres) — el alta está en src/mejoras.js
 fsub("<tr><td><b>'+esc(f.client)+'</b><div>", "<tr><td><b>'+esc(f.client)+'</b>'+companionLine(findBooking(f.bookingId)||{})+'<div>")
 fsub("""'+almaDelBtn('almaEliminarViaje',f.bookingId)+'""", """<button class="btn ghost tiny" style="margin:6px 0" onclick="openTripPassengers(&quot;booking&quot;,&quot;'+f.bookingId+'&quot;)">👥 Pasajeros ('+paxCount(findBooking(f.bookingId)||{})+')</button> '+almaDelBtn('almaEliminarViaje',f.bookingId)+'""")
+# Gastos bancarios por reserva (impuesto por pagar con transferencia): se suman al total de esa reserva
+fsub("+almaCargos(b):Number(b.total||0))+(b.extensions||[])", "+almaCargos(b):Number(b.total||0))+Number(b.bankFee||0)+(b.extensions||[])")
 # Control: el código de la app tiene que compilar (evita publicar una página rota)
 import re as _re, shutil as _sh, subprocess as _sp, tempfile as _tf
 _m = _re.search(r'<script type="text/plain" id="almaAppSource">([\s\S]*?)</script>', out)

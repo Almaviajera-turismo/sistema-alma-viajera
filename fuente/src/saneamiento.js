@@ -130,3 +130,25 @@ function almaSanCajaHtml(cj,g,d){const otras=(d.salidasCaja||[]).map((o,i)=>'<tr
 
 window.almaSanNuevaOtra=()=>{const x=almaSanActual();if(!x)return;(x.datos.salidasCaja||(x.datos.salidasCaja=[])).push({fecha:today(),detalle:'',monto:''});almaSanRender();almaSanGuardarLuego(x,true,true)};
 window.almaSanBorrarOtra=i=>{const x=almaSanActual();if(!x||!confirm('¿Borrar esta salida?'))return;x.datos.salidasCaja.splice(i,1);almaSanRender();almaSanGuardarLuego(x,true,true)};
+
+/* ---------- Gastos bancarios por reserva (impuesto por transferencia): campo en Editar reserva + panel en Finanzas ---------- */
+{const f=$('editBookingForm'),dl=f?.elements.discount?.closest('label');
+ if(f&&dl&&!f.elements.bankFee)dl.insertAdjacentHTML('beforebegin','<label class="field" id="almaEBankWrap">Gastos bancarios (impuesto por transferencia)<input name="bankFee" type="number" min="0" step="0.01" placeholder="0 = no tiene"><small class="hint">Solo para este pasajero. Se suma a su total y en Finanzas se ve aparte de la tarifa.</small></label>');
+ const o=window.editBooking;window.editBooking=id=>{const r=o(id);const b=findBooking(id),w=$('almaEBankWrap');if(w){const ok=adminView();w.style.display=ok?'':'none';f.elements.bankFee.value=b&&Number(b.bankFee)>0?b.bankFee:''}return r};
+ let pend=null;
+ f?.addEventListener('submit',()=>{pend=adminView()?{id:f.elements.editId.value,v:f.elements.bankFee.value}:null},true);
+ f?.addEventListener('submit',()=>{const p=pend;pend=null;if(!p)return;setTimeout(()=>{if($('editBookingDialog')?.open)return;const b=findBooking(p.id);if(!b)return;
+  const n=p.v===''?0:Number(p.v);if(!(n>=0))return;const was=Number(b.bankFee||0);if(Math.abs(n-was)<0.005)return;
+  b.bankFee=n;if(total(b)<paid(b)-0.001){b.bankFee=was;alert('Con esos gastos bancarios el total quedaría por debajo de lo que el pasajero ya pagó. No se cambiaron.');return}
+  audit('Gastos bancarios de la reserva','Reservas',(b.client||'')+' · '+money(was,cur(b))+' → '+money(n,cur(b)));save();render()},0)})}
+ALMA_FT_MAP.push([/gastos bancarios/i,'viajes']);
+{const sec=$('tesoreria'),ref=$('almaSueldosPanel')||$('almaCtasPanel');if(sec&&ref&&!$('almaBankPanel')){const d=document.createElement('div');d.className='panel';d.id='almaBankPanel';
+ d.innerHTML='<div class="panelhead"><div><h2>🏦 Gastos bancarios de pasajeros</h2><p class="hint">Impuesto por pagar con transferencia, separado de la tarifa. «Cobrado» es la parte proporcional a lo que ya pagó cada pasajero.</p></div></div><div id="almaBankBody"></div>';ref.before(d)}}
+function almaBankRender(){const el=$('almaBankBody');if(!el)return;const bs=state.bookings.filter(b=>Number(b.bankFee)>0&&accountStatus(b)!=='Baja');
+ if(!bs.length){el.innerHTML='<p class="empty">Ningún pasajero tiene gastos bancarios cargados. Se cargan en «Editar reserva».</p>';return}
+ const tot={},rows=bs.map(b=>{const c=cur(b),fee=Number(b.bankFee),t=total(b),pg=paid(b),cob=t>0?Math.min(fee,fee*Math.min(1,pg/t)):0;const k=tot[c]||(tot[c]={fee:0,cob:0});k.fee+=fee;k.cob+=cob;
+  const est=cob>=fee-0.005?'<span class="chip ok">Pagado</span>':cob>0?'<span class="chip warn">Parcial</span>':'<span class="chip">Pendiente</span>';
+  return '<tr><td><b>'+esc(b.client||'')+'</b></td><td>'+esc(trip(b))+'<div class="sub">File '+esc(bookingFile(b))+'</div></td><td class="r">'+money(t-fee,c)+'</td><td class="r"><b>'+money(fee,c)+'</b></td><td class="r">'+money(Math.round(cob*100)/100,c)+'</td><td>'+est+'</td></tr>'}).join('');
+ el.innerHTML='<div class="tw"><table><thead><tr><th>Pasajero</th><th>Viaje</th><th class="r">Tarifa</th><th class="r">Gastos bancarios</th><th class="r">Cobrado</th><th>Estado</th></tr></thead><tbody>'+rows+'</tbody><tfoot>'
+  +Object.entries(tot).map(([c,k])=>'<tr><td colspan="3"><b>Total '+c+'</b></td><td class="r"><b>'+money(Math.round(k.fee*100)/100,c)+'</b></td><td class="r"><b>'+money(Math.round(k.cob*100)/100,c)+'</b></td><td></td></tr>').join('')+'</tfoot></table></div>'}
+{const o=render;render=(...a)=>{const r=o(...a);try{almaBankRender()}catch(e){}return r}}
