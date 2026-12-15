@@ -1222,3 +1222,17 @@ document.addEventListener('submit',e=>{e.target.querySelectorAll&&e.target.query
  if(f&&cl&&!$('flightExistingPassenger')){cl.insertAdjacentHTML('beforebegin','<label class="field full">Pasajero de la base<select id="flightExistingPassenger"></select></label>');
   $('flightExistingPassenger').addEventListener('change',e=>{const p=state.passengers.find(x=>x.id===e.target.value);if(p)f.elements.client.value=p.name})}
  const of=window.openFlight;window.openFlight=(...a)=>{const r=of(...a);const s=$('flightExistingPassenger');if(s){s.innerHTML=passengerOptions();almaBuscadorReset('flightExistingPassenger')}return r}}
+
+// ── Editar reserva de aéreo: neto del operador y precio de venta (se guardan en el aéreo) ──
+{const f=$('editBookingForm'),pl=f?.elements.price?.closest('label');
+ if(f&&pl&&!f.elements.flightNet){pl.insertAdjacentHTML('afterend','<label class="field" id="almaENetWrap" style="display:none">Neto del operador<input name="flightNet" type="number" min="0" step="0.01" placeholder="Lo que se le paga al operador"><small class="hint" id="almaENetHint"></small></label>')}
+ const lblTxt=pl?[...pl.childNodes].find(n=>n.nodeType===3&&n.textContent.trim()):null,lblOrig=lblTxt?.textContent;
+ const hint=()=>{const h=$('almaENetHint');if(!h)return;const v=Number(f.elements.price.value||0),n=Number(f.elements.flightNet.value||0);h.textContent=v&&f.elements.flightNet.value!==''?'Ganancia: '+money(Math.round((v-n)*100)/100,f.elements.currency?.value||'USD'):''};
+ f?.elements.price?.addEventListener('input',hint);f?.elements.flightNet?.addEventListener('input',hint);
+ const o=window.editBooking;window.editBooking=id=>{const r=o(id);const b=findBooking(id),w=$('almaENetWrap');if(!w)return r;
+  const aereo=b?.kind==='aereo'&&adminView(),fl=aereo?state.flights.find(z=>z.bookingId===b.id):null;
+  w.style.display=aereo?'':'none';f.elements.flightNet.value=fl&&fl.net!=null&&fl.net!==''?fl.net:'';if(lblTxt)lblTxt.textContent=aereo?'Precio de venta':lblOrig;hint();return r};
+ let pend=null;
+ f?.addEventListener('submit',()=>{const b=findBooking(f.elements.editId.value);pend=b?.kind==='aereo'&&adminView()?{id:b.id,net:f.elements.flightNet.value}:null},true);
+ f?.addEventListener('submit',()=>{const p=pend;pend=null;if(!p)return;setTimeout(()=>{if($('editBookingDialog')?.open)return;const fl=state.flights.find(z=>z.bookingId===p.id);if(!fl||p.net==='')return;const n=Number(p.net);if(!(n>=0)||Number(fl.net)===n)return;
+  audit('Neto del aéreo modificado','Aéreo',(fl.client||'')+' · '+money(fl.net,fl.currency||'USD')+' → '+money(n,fl.currency||'USD'));fl.net=n;save();render()},0)})}
