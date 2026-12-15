@@ -32,6 +32,7 @@ const ALMA_SOL_CSS=`
 .alma-sol .f .k{color:#333;white-space:nowrap}
 .alma-sol .ed{flex:1;min-width:60px;border-bottom:1.2px dotted #777;min-height:17px;padding:0 3px;font-weight:600;outline:none}
 .alma-sol .ed:focus{background:#fff6e6}
+.alma-sol .meals{display:inline-flex;flex-wrap:wrap;gap:3px 6px}.alma-sol .meal{cursor:pointer;padding:0 5px;border:1.2px solid transparent;border-radius:10px;color:#777}.alma-sol .meal.on{border-color:#222;color:#111;font-weight:800}
 .alma-sol table{width:100%;border-collapse:collapse}
 .alma-sol th{color:#5b2c8c;font-size:12px;padding:6px;border-left:1.5px solid #8b6db5}.alma-sol th:first-child{border-left:0}
 .alma-sol td{border-top:1.5px solid #8b6db5;border-left:1.5px solid #8b6db5;padding:5px 7px;height:26px;font-weight:600}.alma-sol td:first-child{border-left:0}
@@ -44,6 +45,10 @@ let almaSolId=null;
 function almaSolFecha(d){if(!d)return '';const p=String(d).slice(0,10).split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:String(d)}
 function almaSolDoc(p){if(!p)return '';const n=String(p.doc||'').replace(/\D/g,'');
  if(n)return 'DNI '+n.replace(/\B(?=(\d{3})+(?!\d))/g,'.');return p.passportNumber?'Pasaporte '+p.passportNumber:''}
+const ALMA_SOL_MEALS=['Sin comidas','DES.','MAP','PC','All inclusive'];
+function almaSolMealSel(b){if(b.solMeals!=null)return b.solMeals;const m=String(b.meals||'').toLowerCase();
+ return /all ?inclusive|todo inclu/.test(m)?'All inclusive':/pensi[oó]n completa|\bpc\b/.test(m)?'PC':/media pensi|\bmap\b/.test(m)?'MAP':/desayuno|\bdes\b/.test(m)?'DES.':/sin comida|solo aloj/.test(m)?'Sin comidas':''}
+window.almaSolMeal=el=>{const b=findBooking(almaSolId);if(!b)return;const v=el.classList.contains('on')?'':el.dataset.m;el.parentNode.querySelectorAll('.meal').forEach(x=>x.classList.toggle('on',x===el&&!!v));b.solMeals=v;save()};
 function almaSolEd(k,v,ancho){return '<span class="ed" contenteditable="true" data-k="'+k+'"'+(ancho?' style="flex:0 0 '+ancho+'px"':'')+'>'+esc(v||'')+'</span>'}
 function almaSolAcomp(b){
  const ids=almaViajeros(b).filter(x=>x!==b.passengerId);
@@ -68,7 +73,7 @@ window.almaSolicitud=id=>{
   +'<div class="box">'
    +'<div class="row"><div class="cell" style="flex:1.6"><span class="k">CIRCUITO: </span><span class="v">'+esc(trip(b))+(g?.destination?' · '+esc(g.destination):'')+'</span><span class="sub" style="display:block;font-size:10.5px;color:#666">File '+esc(bookingFile(b))+'</span></div><div class="cell" style="flex:1"><span class="k">SALIDA: </span><span class="v">'+esc(almaSolFecha(sal))+(reg?' al '+esc(almaSolFecha(reg)):'')+'</span></div><div class="cell" style="flex:1;display:flex;gap:4px;align-items:flex-end"><span class="k">Nº Asiento/s:</span>'+almaSolEd('solSeat',b.solSeat)+'</div></div>'
    +'<div class="row"><div class="cell" style="flex:1.6;display:flex;gap:4px;align-items:flex-end"><span class="k">Transporte y Servicios:</span>'+almaSolEd('solTransport',b.solTransport||b.transport||'')+'</div><div class="cell" style="flex:1.2"><span class="k" style="font-size:13px">Asistencia al viajero: SI</span><span class="chk" data-a="SI" onclick="almaSolAsist(this)">'+(asist==='SI'?'✕':'')+'</span><span class="k">/ NO</span><span class="chk" data-a="NO" onclick="almaSolAsist(this)">'+(asist==='NO'?'✕':'')+'</span></div></div>'
-   +'<div class="row"><div class="cell" style="flex:1.6"><span class="k">Hotel/es: </span>'+'<span class="v">'+esc(b.solHotel||b.hotel||'')+'</span>'+'<br><span class="k">Noches de Alojamiento: </span><span class="v">'+(noches!=null&&noches>=0?noches:'')+'</span></div><div class="cell" style="flex:1"><span class="k">Tipo de Habitación: </span><span class="v">'+esc(hab)+'</span></div><div class="cell" style="flex:1"><span class="k">Régimen de Comidas: </span><span class="v">'+esc(b.meals||'DES. · MAP · PC')+'</span></div></div>'
+   +'<div class="row"><div class="cell" style="flex:1.6"><div style="display:flex;gap:4px;align-items:flex-end"><span class="k">Hotel/es:</span>'+almaSolEd('solHotel',b.solHotel||b.hotel||'')+'</div>'+'<span class="k">Noches de Alojamiento: </span><span class="v">'+(noches!=null&&noches>=0?noches:'')+'</span></div><div class="cell" style="flex:1"><span class="k">Tipo de Habitación: </span><span class="v">'+esc(hab)+'</span></div><div class="cell" style="flex:1"><span class="k">Régimen de Comidas: </span><span class="meals">'+ALMA_SOL_MEALS.map(m=>'<span class="meal'+(almaSolMealSel(b)===m?' on':'')+'" data-m="'+m+'" onclick="almaSolMeal(this)">'+m+'</span>').join(' ')+'</span></div></div>'
    +'<div class="row"><div class="cell" style="flex:1;display:flex;gap:4px;align-items:flex-end"><span class="k">Siendo salida Grupal sube en:</span>'+almaSolEd('solBoarding',b.solBoarding)+'</div></div>'
   +'</div>'
   +'<div style="margin-top:16px"><span class="lab">DATOS DEL PASAJERO:</span></div>'
@@ -93,7 +98,7 @@ window.almaSolAsist=el=>{const v=el.dataset.a;el.parentNode.querySelectorAll('.c
  const b=findBooking(almaSolId);if(b){b.solAssist=el.textContent==='✕'?v:'';save()}};
 function almaSolGuardar(){const b=findBooking(almaSolId);if(!b)return;const p=state.passengers.find(x=>x.id===b.passengerId);let cb=false,cp=false;
  $('almaSolPaper').querySelectorAll('.ed[data-k]').forEach(el=>{const k=el.dataset.k,v=el.textContent.trim();if(k[0]==='_')return;
-  if(k.startsWith('p.')){if(p&&(p[k.slice(2)]||'')!==v){p[k.slice(2)]=v;cp=true}}else if((b[k]||'')!==v&&!(k==='solTransport'&&v===(b.transport||''))){b[k]=v;cb=true}});
+  if(k.startsWith('p.')){if(p&&(p[k.slice(2)]||'')!==v){p[k.slice(2)]=v;cp=true}}else if((b[k]||'')!==v&&!(k==='solTransport'&&v===(b.transport||''))&&!(k==='solHotel'&&v===(b.hotel||''))){b[k]=v;cb=true}});
  if(cb||cp)save()}
 function almaSolHtml(){const n=$('almaSolDoc').cloneNode(true);n.style.zoom='';n.querySelectorAll('[contenteditable]').forEach(x=>x.removeAttribute('contenteditable'));return n.outerHTML}
 window.almaSolImprimir=()=>{almaSolGuardar();
@@ -118,3 +123,6 @@ window.almaSolPdf=async()=>{almaSolGuardar();const b=findBooking(almaSolId);
  {const o=window.almaEditarSalida;window.almaEditarSalida=id=>{o(id);const g=findGroup(id);if(g&&f?.elements.nights&&window.__almaEditGroup===id){f.elements.nights.value=g.nights??'';hint()}}}
  document.addEventListener('submit',e=>{if(e.target?.id!=='groupForm')return;const id=window.__almaEditGroup,v=f.elements.nights?.value??'',nv=v===''?'':Number(v);
   setTimeout(()=>{if($('groupDialog')?.open)return;const g=id?findGroup(id):state.groups[state.groups.length-1];if(!g)return;if((g.nights??'')!==nv){g.nights=nv;save();render();if(window.currentGroupDetail===g.id)renderGroupDetail()}},0)},true)}
+// Lo que se escribe en la solicitud (hotel, transporte, asiento…) se guarda también al cerrarla, no solo al imprimir
+{const d=$('almaSolDialog');if(d&&!d.dataset.almaSave){d.dataset.almaSave='1';d.addEventListener('close',()=>{try{almaSolGuardar()}catch(e){}})}}
+window.almaSolGuardarYa=()=>almaSolGuardar();
