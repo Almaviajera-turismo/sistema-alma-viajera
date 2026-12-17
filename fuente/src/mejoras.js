@@ -1236,3 +1236,14 @@ document.addEventListener('submit',e=>{e.target.querySelectorAll&&e.target.query
  f?.addEventListener('submit',()=>{const b=findBooking(f.elements.editId.value);pend=b?.kind==='aereo'&&adminView()?{id:b.id,net:f.elements.flightNet.value}:null},true);
  f?.addEventListener('submit',()=>{const p=pend;pend=null;if(!p)return;setTimeout(()=>{if($('editBookingDialog')?.open)return;const fl=state.flights.find(z=>z.bookingId===p.id);if(!fl||p.net==='')return;const n=Number(p.net);if(!(n>=0)||Number(fl.net)===n)return;
   audit('Neto del aéreo modificado','Aéreo',(fl.client||'')+' · '+money(fl.net,fl.currency||'USD')+' → '+money(n,fl.currency||'USD'));fl.net=n;save();render()},0)})}
+
+// ── Editar reserva (viaje individual / aéreo): ver y agregar acompañantes ──
+{const f=$('editBookingForm'),cl=f?.elements.client?.closest('label')||f?.elements.client?.closest('.field');
+ if(f&&cl&&!$('almaECompWrap')){const row=cl.parentElement?.classList.contains('grid')?cl:cl;
+  const anchor=f.elements.contact?.closest('label')||cl;anchor.insertAdjacentHTML('afterend','<div class="field full" id="almaECompWrap" style="display:none"><span>Acompañantes <small class="sub">(viajan en esta misma reserva)</small></span><div id="almaECompList" class="sub">Sin acompañantes</div><button type="button" class="btn ghost tiny" id="almaECompBtn" style="margin-top:6px;align-self:flex-start">👥 Agregar o quitar acompañantes</button></div>')}
+ const pintar=()=>{const id=f?.elements.editId?.value,b=id&&findBooking(id),el=$('almaECompList');if(!el||!b)return;const ids=(b.companions||[]).filter(Boolean);
+  el.innerHTML=ids.length?ids.map(x=>'<b>'+esc(paxName(x))+'</b>').join(' · '):'Sin acompañantes'};
+ $('almaECompBtn')?.addEventListener('click',()=>{const id=f.elements.editId.value;if(id)openTripPassengers('booking',id)});
+ const o=window.editBooking;window.editBooking=id=>{const r=o(id);const b=findBooking(id),w=$('almaECompWrap');if(w){w.style.display=b&&b.kind!=='grupal'?'':'none';pintar()}return r};
+ const or=renderTripPax;renderTripPax=(...a)=>{const r=or(...a);try{pintar()}catch(e){}return r};
+ $('tripPaxDialog')?.addEventListener('close',()=>{try{pintar()}catch(e){}})}
