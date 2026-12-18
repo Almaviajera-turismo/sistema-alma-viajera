@@ -1265,3 +1265,7 @@ window.almaCopiar=(t,btn)=>{try{navigator.clipboard.writeText(t);if(btn){const o
 function almaProvCtasHtml(p){const cs=p?.accounts||[];if(!cs.length)return '';const cp=v=>v?' <button type="button" class="btn ghost tiny" onclick="almaCopiar(\''+esc(v)+'\',this)">Copiar</button>':'';
  return '<h4 style="margin:14px 0 6px">🏦 Cuentas bancarias</h4>'+cs.map(c=>'<div class="alma-pcta-v"><b>'+esc(c.bank||'Cuenta')+'</b> · '+esc(c.currency||'')+(c.number?' · '+esc(c.number):'')+'<div>Titular: '+esc(c.holder||'—')+(c.cuit?' · CUIT '+esc(c.cuit):'')+'</div>'+(c.cbu?'<div>CBU/CVU: <b>'+esc(c.cbu)+'</b>'+cp(c.cbu)+'</div>':'')+(c.alias?'<div>Alias: <b>'+esc(c.alias)+'</b>'+cp(c.alias)+'</div>':'')+'</div>').join('')}
 {const o=window.openProviderProfile;window.openProviderProfile=id=>{const r=o(id);const p=state.providers.find(z=>z.id===id),b=$('providerProfileBody');if(p&&b){const h=almaProvCtasHtml(p);if(h){const h3=b.querySelector('h3');const box=document.createElement('div');box.innerHTML=h;(h3?.nextElementSibling?.nextElementSibling||h3)?.after(box)}}return r}}
+
+// ── Pago a proveedor: observaciones ──
+{const f=$('supplierForm'),ref=f?.elements.reference?.closest('label');
+ if(f&&ref&&!f.elements.notes){const w=$('almaOrigWrap')||ref;w.insertAdjacentHTML('afterend','<label class="field full">Observaciones<textarea name="notes" rows="2" placeholder="Ej.: pago parcial, cotización usada, quién lo llevó, a qué cuenta…"></textarea></label>')}}
