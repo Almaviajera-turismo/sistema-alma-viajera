@@ -246,4 +246,5 @@ body[data-role="socio"] .alma-nav-vend { display: none !important; }
 .alma-san-t input.r{text-align:right}.alma-san-t tfoot td{font-weight:700;border-top:2px solid #e6e0f3;padding-top:7px}.alma-san-t td.neg{color:#b42318}
 .alma-san-no td{background:#fafafa;color:#999}.alma-san-no input[data-k=nombre]{text-decoration:line-through}.alma-san-ck{display:flex;gap:4px;align-items:center;font-size:12px;margin-bottom:3px}.alma-san-ck input{width:auto;min-width:0}
 .alma-san-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:900px){.alma-san-2{grid-template-columns:1fr}}
+.alma-pcta{border:1px solid #e6e0f3;border-radius:12px;padding:10px;margin:6px 0;background:#fbfaff}.alma-pcta-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}.alma-pcta label{display:flex;flex-direction:column;font-size:12px;font-weight:700;gap:3px}.alma-pcta input,.alma-pcta select{padding:8px;border:1px solid #ddd6ee;border-radius:9px;font:inherit;font-weight:400}.alma-pcta>.btn{margin-top:6px}.alma-pcta-v{border:1px solid #e6e0f3;border-radius:12px;padding:10px 12px;margin:6px 0;font-size:13px;line-height:1.6}
 </style>
