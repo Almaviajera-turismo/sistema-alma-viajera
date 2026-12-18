@@ -129,8 +129,8 @@ window.almaSolGuardarYa=()=>almaSolGuardar();
 
 /* Editar reserva: asistencia al viajero (sí/no + empresa/plan/voucher). Es el mismo dato que el «SI / NO» de la solicitud */
 {const f=$('editBookingForm'),ml=f?.elements.meals?.closest('label');
- if(f&&ml&&!$('almaEAsist'))ml.insertAdjacentHTML('afterend','<label class="field">Asistencia al viajero<select id="almaEAsist"><option value="">— Sin definir —</option><option value="SI">Sí, incluida</option><option value="NO">No</option></select></label><label class="field" id="almaEAsistDetWrap">Empresa / plan / voucher<input id="almaEAsistDet" placeholder="Ej.: Assist Card · Plan 60 · Voucher 123456"></label>');
- const tog=()=>{const w=$('almaEAsistDetWrap');if(w)w.style.display=$('almaEAsist').value==='NO'?'none':''};$('almaEAsist')?.addEventListener('change',tog);
+ if(f&&ml&&!$('almaEAsist'))ml.insertAdjacentHTML('afterend','<label class="field">Asistencia al viajero<select id="almaEAsist"><option value="">— Sin definir —</option><option value="SI">Sí, incluida</option><option value="NO">No</option></select></label><label class="field" id="almaEAsistDetWrap">Empresa / plan / voucher<input id="almaEAsistDet" list="almaAsistEmp" placeholder="Ej.: Assisto · Plan … · Voucher …"><datalist id="almaAsistEmp"><option value="Assisto"></option></datalist></label>');
+ const tog=()=>{const w=$('almaEAsistDetWrap');if(w)w.style.display=$('almaEAsist').value==='NO'?'none':''};$('almaEAsist')?.addEventListener('change',()=>{tog();const d=$('almaEAsistDet');if($('almaEAsist').value==='SI'&&d&&!d.value.trim())d.value='Assisto'});
  const o=window.editBooking;window.editBooking=id=>{const r=o(id);const b=findBooking(id);if(b&&$('almaEAsist')){$('almaEAsist').value=b.solAssist||'';$('almaEAsistDet').value=b.assistance||'';tog()}return r};
  let pend=null;
  f?.addEventListener('submit',()=>{pend={id:f.elements.editId.value,a:$('almaEAsist').value,d:$('almaEAsistDet').value.trim()}},true);
