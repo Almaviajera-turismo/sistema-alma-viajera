@@ -97,6 +97,7 @@ app = sub("render();\nupdateBackButton();\n})();",
           + '\n' + (HERE / 'src' / 'finanzas_tabs.js').read_text(encoding='utf-8')
           + '\n' + (HERE / 'src' / 'saneamiento.js').read_text(encoding='utf-8')
           + '\n' + (HERE / 'src' / 'asistencia.js').read_text(encoding='utf-8')
+          + '\n' + (HERE / 'src' / 'voucher.js').read_text(encoding='utf-8')
           + '\n' + (HERE / 'src' / 'pedidos.js').read_text(encoding='utf-8')
           + "\nrender();\nupdateBackButton();\n})();", app)
 # Ficha de la salida grupal: pestaña nueva (se abre primero) y edición (src/salida.js)

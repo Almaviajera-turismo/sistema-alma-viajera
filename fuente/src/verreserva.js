@@ -38,6 +38,7 @@ window.almaVerReserva=id=>{
  let h='<div class="alma-ficha-head"><h3>'+esc(b.client)+'</h3><div style="display:flex;gap:6px;flex-wrap:wrap">'
   +(accountStatus(b)==='Abierta'?'<button type="button" class="btn ghost tiny" onclick="closeDialog(&quot;almaVerResDialog&quot;);editBooking(&quot;'+b.id+'&quot;)">✎ Editar reserva</button>':'')
   +'<button type="button" class="btn ghost tiny" onclick="almaSolicitud(&quot;'+b.id+'&quot;)">📝 Solicitud de reserva</button>'
+  +'<button type="button" class="btn ghost tiny" onclick="closeDialog(&quot;almaVerResDialog&quot;);almaVouDeReserva(&quot;'+b.id+'&quot;)">🎫 Voucher</button>'
   +(payable(b)?'<button type="button" class="btn tiny" onclick="closeDialog(&quot;almaVerResDialog&quot;);openPayment(&quot;'+b.id+'&quot;)">Cobrar</button>':'')
   +'</div></div><p class="hint">'+esc(trip(b))+' · File '+esc(bookingFile(b))+' · '+tipo+' · '+accountChip(b)+'</p>';
  // Datos del viaje

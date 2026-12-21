@@ -753,6 +753,18 @@ window.almaSan = {
     if (!r.ok) throw new Error((await r.text()) || ('error ' + r.status));
   },
 };
+/* Vouchers de servicios (tabla vouchers): numeración correlativa del servidor; no se borran, se anulan */
+window.almaVou = {
+  async h(extra) { return { apikey: CFG.key, Authorization: 'Bearer ' + await token(), ...(extra || {}) }; },
+  async pedir(method, path, body) {
+    const r = await fetch(CFG.url + '/rest/v1/vouchers' + path, { method, headers: await this.h({ 'Content-Type': 'application/json', Prefer: 'return=representation' }), body: body ? JSON.stringify(body) : undefined });
+    const t = await r.text(); if (!r.ok) throw new Error(t || ('error ' + r.status)); return t ? JSON.parse(t) : null;
+  },
+  listar() { return this.pedir('GET', '?select=*&order=numero.desc'); },
+  async crear(reservaId, pasajero, datos) { const [v] = await this.pedir('POST', '', { reserva_id: reservaId || null, pasajero, datos }); return v; },
+  async guardar(id, pasajero, datos) { const [v] = await this.pedir('PATCH', '?id=eq.' + encodeURIComponent(id), { pasajero, datos, actualizado: new Date().toISOString() }); return v; },
+  async anular(id) { const [v] = await this.pedir('PATCH', '?id=eq.' + encodeURIComponent(id), { anulado: new Date().toISOString(), anulado_por: (typeof currentDemoOperator === 'function' ? currentDemoOperator() : null) }); return v; },
+};
 /* Agenda personal (tabla tareas): cada uno ve las suyas y las que asignó; los socios, también las de los vendedores */
 window.almaTareas = {
   async h(extra) { return { apikey: CFG.key, Authorization: 'Bearer ' + await token(), ...(extra || {}) }; },
