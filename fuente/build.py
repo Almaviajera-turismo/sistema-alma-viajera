@@ -96,6 +96,7 @@ app = sub("render();\nupdateBackButton();\n})();",
           + '\n' + (HERE / 'src' / 'sueldos.js').read_text(encoding='utf-8')
           + '\n' + (HERE / 'src' / 'finanzas_tabs.js').read_text(encoding='utf-8')
           + '\n' + (HERE / 'src' / 'saneamiento.js').read_text(encoding='utf-8')
+          + '\n' + (HERE / 'src' / 'asistencia.js').read_text(encoding='utf-8')
           + '\n' + (HERE / 'src' / 'pedidos.js').read_text(encoding='utf-8')
           + "\nrender();\nupdateBackButton();\n})();", app)
 # Ficha de la salida grupal: pestaña nueva (se abre primero) y edición (src/salida.js)
@@ -554,6 +555,15 @@ fsub("+almaCargos(b):Number(b.total||0))+(b.extensions||[])", "+almaCargos(b):Nu
 # Pagos a proveedores: observaciones (se guardan en el pago y se ven en la cuenta del proveedor)
 fsub("""<td>'+esc(e?.concept||'')+'</td><td>'+esc(cashboxName(sp.cashbox))+'""", """<td>'+esc(e?.concept||'')+(sp.notes?'<span class="sub">📝 '+esc(sp.notes)+'</span>':'')+'</td><td>'+esc(cashboxName(sp.cashbox))+'""")
 fsub("""+'\\nMedio: '+x.method+""", """+'\\nMedio: '+x.method+(x.notes?'\\nObservaciones: '+x.notes:'')+""")
+# Asistencia al viajero: tipo de reserva «asistencia» en cobros, reservas y etiquetas
+fsub('<option value="aereo">Solo aéreo</option></select>', '<option value="aereo">Solo aéreo</option><option value="asistencia">Asistencia al viajero</option></select>')
+fsub("if(n('aereo')||ALMA_RT==='aereo')tabs.push(['aereo','✈ Aéreos']);", "if(n('aereo')||ALMA_RT==='aereo')tabs.push(['aereo','✈ Aéreos']);if(n('asistencia')||ALMA_RT==='asistencia')tabs.push(['asistencia','🛡 Asistencias']);")
+fsub('<option value="aereo">Aéreos</option><option value="grupal">Todas las salidas grupales</option>', '<option value="aereo">Aéreos</option><option value="asistencia">Asistencias</option><option value="grupal">Todas las salidas grupales</option>')
+out = re.sub(r"(\b[a-zA-Z_$][\w$]*)\.kind==='aereo'\?'Aéreo':", r"\1.kind==='aereo'?'Aéreo':\1.kind==='asistencia'?'Asistencia':", out)
+out = re.sub(r"(\b[a-zA-Z_$][\w$]*)\.kind==='aereo'\?'Solo aéreo':", r"\1.kind==='aereo'?'Solo aéreo':\1.kind==='asistencia'?'Asistencia al viajero':", out)
+out = re.sub(r"(\b[a-zA-Z_$][\w$]*)\.kind==='individual'\?'Viaje individual':'Solo aéreo'", r"\1.kind==='individual'?'Viaje individual':\1.kind==='asistencia'?'Asistencia al viajero':'Solo aéreo'", out)
+out = out.replace("b.kind==='individual'?(b.fileNumber||'Sin file'):'Aéreo'}", "b.kind==='individual'?(b.fileNumber||'Sin file'):b.kind==='asistencia'?'Asistencia':'Aéreo'}")
+
 # Control: el código de la app tiene que compilar (evita publicar una página rota)
 import re as _re, shutil as _sh, subprocess as _sp, tempfile as _tf
 _m = _re.search(r'<script type="text/plain" id="almaAppSource">([\s\S]*?)</script>', out)
