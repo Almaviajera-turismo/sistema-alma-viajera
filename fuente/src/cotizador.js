@@ -74,8 +74,8 @@ function slide1(ctx,d){const n=noches(d);
  // precio
  const by=Math.max(y+36,960),bh=(d.pax>1&&d.precio)||d.base?222:186;darkBox(ctx,40,by,505,bh,24);
  txt(ctx,'TARIFA FINAL POR PASAJERO',78,by+52,{size:36,weight:500,color:'#fff',cond:.86,max:440});
- txt(ctx,d.precio?money(d.precio,d.moneda):'A confirmar',76,by+146,{size:100,weight:800,color:'#fff',cond:.84,max:440});
- if(d.pax>1&&d.precio)txt(ctx,d.pax+' pasajeros  •  Total '+money(d.precio*d.pax,d.moneda),78,by+196,{size:36,weight:400,color:'#e6f2f6',cond:.9,max:440});
+ txt(ctx,d.precio?money(d.precio,d.moneda).replace(/,00$/,''):'A confirmar',76,by+146,{size:100,weight:800,color:'#fff',cond:.84,max:440,min:40});
+ if(d.pax>1&&d.precio)txt(ctx,d.pax+' pasajeros  •  Total '+money(d.precio*d.pax,d.moneda).replace(/,00$/,''),78,by+196,{size:36,weight:400,color:'#e6f2f6',cond:.9,max:440,min:22});
  else if(d.base)txt(ctx,d.base,78,by+196,{size:34,weight:400,color:'#e6f2f6',cond:.9,max:440});
  // tarjeta hotel
  const cx=560,cy=255,cw=1385,ch=935;card(ctx,cx,cy,cw,ch,36);
