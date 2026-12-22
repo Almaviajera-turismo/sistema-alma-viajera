@@ -1269,3 +1269,30 @@ function almaProvCtasHtml(p){const cs=p?.accounts||[];if(!cs.length)return '';co
 // ── Pago a proveedor: observaciones ──
 {const f=$('supplierForm'),ref=f?.elements.reference?.closest('label');
  if(f&&ref&&!f.elements.notes){const w=$('almaOrigWrap')||ref;w.insertAdjacentHTML('afterend','<label class="field full">Observaciones<textarea name="notes" rows="2" placeholder="Ej.: pago parcial, cotización usada, quién lo llevó, a qué cuenta…"></textarea></label>')}}
+
+/* ---------- Control de fechas al cargar (vencimientos y viaje) ----------
+   Avisa en el momento si la seña vence después del saldo, si un vencimiento cae después de la salida
+   o si el año parece mal escrito; y no deja guardar mientras haya un error. */
+const ALMA_FCH=['depositDueDate','balanceDueDate','dueDate','departure','returnDate'];
+function almaFchRev(f){if(!f||!f.elements)return {err:[],adv:[]};const g=n=>f.elements[n]&&f.elements[n].type==='date'?f.elements[n]:null,v=n=>g(n)?.value||'';
+ const y=new Date().getFullYear(),err=[],adv=[],marca={};
+ for(const n of ALMA_FCH){const val=v(n);if(!val)continue;const a=Number(val.slice(0,4));if(a<y-1||a>y+3){err.push([n,'El año '+a+' parece mal escrito.']);marca[n]=1}}
+ const D=v('depositDueDate'),S=v('balanceDueDate')||v('dueDate'),Sn=v('balanceDueDate')?'balanceDueDate':'dueDate',V=v('departure'),R=v('returnDate');
+ if(D&&S&&D>S){err.push(['depositDueDate','La seña vence ('+fmt(D)+') después que el saldo ('+fmt(S)+'). Revisá el año.']);marca.depositDueDate=1}
+ if(V&&R&&R<V){err.push(['returnDate','El regreso ('+fmt(R)+') es anterior a la salida ('+fmt(V)+').']);marca.returnDate=1}
+ if(V&&D&&D>V&&!marca.depositDueDate)adv.push(['depositDueDate','La seña vence después de la fecha de salida ('+fmt(V)+').']);
+ if(V&&S&&S>V&&!marca[Sn])adv.push([Sn,'El saldo vence después de la fecha de salida ('+fmt(V)+').']);
+ return {err,adv}}
+function almaFchPintar(f){const {err,adv}=almaFchRev(f);
+ f.querySelectorAll('.alma-fch-msg').forEach(x=>x.remove());f.querySelectorAll('.alma-fch-mal,.alma-fch-ojo').forEach(x=>x.classList.remove('alma-fch-mal','alma-fch-ojo'));
+ for(const [n,m] of err.concat(adv)){const el=f.elements[n];if(!el)continue;const e=err.some(x=>x[0]===n);el.classList.add(e?'alma-fch-mal':'alma-fch-ojo');
+  if(!el.parentNode.querySelector('.alma-fch-msg'))el.insertAdjacentHTML('afterend','<span class="alma-fch-msg'+(e?'':' ojo')+'">'+(e?'⛔ ':'⚠ ')+esc(m)+'</span>')}
+ return {err,adv}}
+document.addEventListener('change',e=>{const t=e.target;if(t?.type==='date'&&ALMA_FCH.includes(t.name)&&t.form)almaFchPintar(t.form)},true);
+document.addEventListener('submit',e=>{const f=e.target;if(!f?.elements||!ALMA_FCH.some(n=>f.elements[n]?.type==='date'))return;const {err,adv}=almaFchPintar(f);
+ if(err.length){e.preventDefault();e.stopImmediatePropagation();alert('No se puede guardar todavía:\n\n• '+err.map(x=>x[1]).join('\n• '));f.querySelector('.alma-fch-mal')?.focus();return}
+ if(adv.length&&!f.dataset.almaFchOk){if(!confirm('Revisá antes de guardar:\n\n• '+adv.map(x=>x[1]).join('\n• ')+'\n\n¿Guardar igual?')){e.preventDefault();e.stopImmediatePropagation();return}f.dataset.almaFchOk='1';setTimeout(()=>delete f.dataset.almaFchOk,1500)}},true);
+document.addEventListener('focusin',e=>{const f=e.target?.form;if(f&&e.target.type==='date'&&ALMA_FCH.includes(e.target.name)&&!f.dataset.almaFchIni){f.dataset.almaFchIni='1';almaFchPintar(f)}},true);
+{const st=document.createElement('style');st.textContent='.alma-fch-mal{border-color:#d92d20!important;box-shadow:0 0 0 3px rgba(217,45,32,.15)!important;background:#fff6f5!important}.alma-fch-ojo{border-color:#f79009!important;background:#fffaeb!important}.alma-fch-msg{display:block;margin-top:5px;font-size:12px;font-weight:700;color:#b42318;line-height:1.35}.alma-fch-msg.ojo{color:#b54708}';document.head.appendChild(st)}
+document.addEventListener('reset',e=>{const f=e.target;if(f?.querySelectorAll){f.querySelectorAll('.alma-fch-msg').forEach(x=>x.remove());f.querySelectorAll('.alma-fch-mal,.alma-fch-ojo').forEach(x=>x.classList.remove('alma-fch-mal','alma-fch-ojo'))}},true);
+{const o=window.editBooking;if(o)window.editBooking=(...a)=>{const r=o(...a);setTimeout(()=>{const f=$('editBookingForm');if(f)almaFchPintar(f)},60);return r}}
