@@ -9,12 +9,12 @@ const almaVouRec=d=>(d.cupones||[]).find(c=>c.tipo==='servicios'&&c.prestador)?.
 const ALMA_VOU_TIPOS={servicios:'Traslados y excursiones',alojamiento:'Alojamiento',otro:'Otro servicio'};
 const ALMA_VOU_NOTA={servicios:'RECONFIRMAR VUELOS 24 HS ANTES DE LA PARTIDA. COMUNICAR AL OPERADOR SI HAY CAMBIOS.\n*No se incluyen entradas a Parques, Museos, Tasas, etc., ni servicios no especificados.',alojamiento:'*CHECK IN 14:00 HS.  /  CHECK OUT 10:00 HS.',otro:''};
 const ALMA_VOU_CSS='.vou-doc{font-family:Arial,Helvetica,sans-serif;color:#222;background:#fff;width:760px;margin:0 auto;padding:14px 18px;box-sizing:border-box}.vou-doc *{box-sizing:border-box}'
- +'.vcup{position:relative;border:3px solid #2f2a8f;border-radius:4px;margin:0 0 16px;break-inside:avoid;page-break-inside:avoid;background:#fff}'
- +'.vcup table{width:100%;border-collapse:collapse;table-layout:fixed}.vcup td{border:1.5px solid #2f2a8f;padding:6px 9px;vertical-align:middle;font-size:12px}'
- +'.vcup .vlogo{text-align:center}.vcup .vlogo img{height:44px}.vcup .vlogo div{font-size:10.5px;line-height:1.35;margin-top:3px}.vcup .k{font-size:11.5px;color:#333}.vcup .v{font-weight:700;font-size:13px}'
+ +'.vcup{position:relative;border:3px solid #2f2a8f;border-radius:4px;margin:0 0 13px;break-inside:avoid;page-break-inside:avoid;background:#fff}'
+ +'.vcup table{width:100%;border-collapse:collapse;table-layout:fixed}.vcup td{border:1.5px solid #2f2a8f;padding:5px 8px;vertical-align:middle;font-size:12px}'
+ +'.vcup .vlogo{text-align:center}.vcup .vlogo img{height:38px}.vcup .vlogo div{font-size:10.5px;line-height:1.35;margin-top:3px}.vcup .k{font-size:11.5px;color:#333}.vcup .v{font-weight:700;font-size:13px}'
  +'.vcup .vtot{text-align:center}.vcup .vtot .k{font-size:10px;display:block}.vcup .vtot .v{font-size:15px}'
- +'.vcup .vsrv{font-size:12.5px;line-height:1.55;font-weight:700;text-transform:uppercase;white-space:pre-wrap;padding:8px 10px}.vcup .vsrv i{font-style:italic;font-weight:600;letter-spacing:.06em;text-decoration:underline;text-transform:none}'
- +'.vcup .vnota{font-size:11px;font-weight:700;white-space:pre-wrap;background:#ececec}.vcup .vfirma{text-align:center;font-size:11px;line-height:1.4;height:74px;vertical-align:bottom}'
+ +'.vcup .vsrv{font-size:12px;line-height:1.5;font-weight:700;text-transform:uppercase;white-space:pre-wrap;padding:6px 9px}.vcup .vsrv i{font-style:italic;font-weight:600;letter-spacing:.06em;text-decoration:underline;text-transform:none}'
+ +'.vcup .vnota{font-size:11px;font-weight:700;white-space:pre-wrap;background:#ececec}.vcup .vfirma{text-align:center;font-size:11px;line-height:1.35;height:56px;vertical-align:bottom}'
  +'.vcup .vprest{font-size:12px;line-height:1.45}.vcup .vprest b{font-size:13.5px;letter-spacing:.04em}.vcup .vprest .a{font-weight:700;margin-right:8px}'
  +'.vcup .vno{position:absolute;top:-10px;right:10px;background:#fff;padding:0 6px;font-size:10px;font-weight:700;color:#2f2a8f}'
  +'.vcarta{font-size:13px;line-height:1.5;padding:10px 26px;break-before:page;page-break-before:always}.vcarta img{height:58px}.vcarta h2{text-align:center;text-decoration:underline;font-size:16px;margin:22px 0 24px}.vcarta p{margin:0 0 12px;text-align:justify;white-space:pre-wrap}.vcarta .t{font-weight:700;text-decoration:underline}.vcarta .fin{text-align:right;font-weight:700;font-style:italic;margin-top:26px}'
