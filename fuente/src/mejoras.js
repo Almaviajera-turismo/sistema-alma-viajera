@@ -391,7 +391,7 @@ let ALMA_RT=(()=>{try{const v=localStorage.getItem('almaRes.tab');return v===nul
 function almaReservasFiltradas(){
  const q=almaNorm($('almaResQ')?.value||'').trim(),tipo=$('almaResTipo')?.value||'',est=$('almaResEst')?.value||'';const words=q?q.split(/\s+/):[];
  return state.bookings.filter(b=>{
-  if(ALMA_RT&&b.kind!==ALMA_RT)return false;
+  if(ALMA_RT&&b.kind!==ALMA_RT&&!words.length)return false; // al buscar, busca en todas las categorías
   if(tipo==='individual'||tipo==='aereo'||tipo==='grupal'){if(b.kind!==tipo)return false}else if(tipo&&b.groupId!==tipo)return false;
   const st=accountStatus(b);if(est==='abiertas'&&!(st==='Abierta'||st==='Reabierta'))return false;if(est==='saldo'&&!(balance(b)>0.009))return false;if(est==='cerradas'&&st!=='Cerrada')return false;if(est==='baja'&&st!=='Baja')return false;
   const amb=$('almaResAmb')?.value||'';if(amb&&(amb==='-'?almaAmbito(b):almaAmbito(b)!==amb))return false;
@@ -407,7 +407,7 @@ window.almaResTab=t=>{ALMA_RT=t;try{localStorage.setItem('almaRes.tab',t)}catch(
 function almaResTabs(){let el=$('almaResTabs');const f=document.querySelector('.alma-recfiltros');if(!f)return;if(!el){el=document.createElement('div');el.id='almaResTabs';el.className='alma-restabs';f.before(el)}
  const n=k=>state.bookings.filter(b=>!k||b.kind===k).length,tabs=[['grupal','👥 Grupales'],['individual','🧳 Individuales']];if(n('aereo')||ALMA_RT==='aereo')tabs.push(['aereo','✈ Aéreos']);tabs.push(['','Todas']);
  el.innerHTML=tabs.map(([k,l])=>'<button type="button" class="'+(ALMA_RT===k?'on':'')+'" onclick="almaResTab(\''+k+'\')">'+l+' <span>'+n(k)+'</span></button>').join('')}
-{const o=renderBookings;renderBookings=(...a)=>{almaResTabs();almaResOpciones();const r=o(...a);const n=almaReservasFiltradas().length,t=state.bookings.filter(b=>!ALMA_RT||b.kind===ALMA_RT).length,el=$('almaResInfo');if(el)el.textContent=n===t?t+' reservas':n+' de '+t+' reservas';return r}}
+{const o=renderBookings;renderBookings=(...a)=>{almaResTabs();almaResOpciones();const r=o(...a);const busca=!!($('almaResQ')?.value||'').trim(),f=almaReservasFiltradas(),n=f.length,t=state.bookings.filter(b=>busca||!ALMA_RT||b.kind===ALMA_RT).length,el=$('almaResInfo');if(el){const por={grupal:['grupal','grupales'],individual:['individual','individuales'],aereo:['aéreo','aéreos'],asistencia:['asistencia','asistencias']},det=busca?Object.entries(por).map(([k,l])=>[f.filter(b=>b.kind===k).length,l]).filter(x=>x[0]).map(x=>x[0]+' '+x[1][x[0]===1?0:1]).join(' · '):'';el.textContent=busca?'Buscando en todas las categorías: '+n+' reserva'+(n===1?'':'s')+(det?' ('+det+')':''):n===t?t+' reservas':n+' de '+t+' reservas'}document.querySelectorAll('.alma-restabs button').forEach(x=>x.style.opacity=busca&&!x.textContent.startsWith('Todas')?'.55':'');return r}}
 
 // ── Teléfono repetido en la ficha del pasajero: avisa al cargarlo y al guardar ──
 function almaTelClave(v){const d=String(v||'').replace(/\D/g,'');return d.length>=8?d.slice(-8):''}
