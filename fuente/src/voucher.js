@@ -105,7 +105,7 @@ function almaVouHtml(){const n=$('almaVouDoc').cloneNode(true);n.style.zoom='';r
 window.almaVouSalida=async tipo=>{if(!ALMA_VOU_CUR?.anulado&&!(await almaVouGuardar(true)))return;const v=ALMA_VOU_CUR,nom='Voucher '+almaVouNum(v.numero)+' - '+String(v.pasajero||'').split(',')[0].replace(/[\\/:*?"<>|]/g,'');
  if(tipo==='print'){const f=document.createElement('iframe');f.style.cssText='position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0';document.body.appendChild(f);
   const w=f.contentWindow;w.document.open();w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(nom)+'</title><style>@page{size:A4;margin:8mm}'+ALMA_SOL_CSS+ALMA_VOU_CSS+'body{margin:0}</style></head><body>'+almaVouHtml()+'</body></html>');w.document.close();
-  const go=()=>{try{w.focus();w.print()}catch(e){window.print()}setTimeout(()=>f.remove(),60000)};const img=w.document.querySelector('img');if(img&&!img.complete)img.onload=go;else setTimeout(go,200);return}
+  const go=()=>{almaUnaHoja(w);try{w.focus();w.print()}catch(e){window.print()}setTimeout(()=>f.remove(),60000)};const img=w.document.querySelector('img');if(img&&!img.complete)img.onload=go;else setTimeout(go,200);return}
  try{if(!window.html2canvas)await almaJs(ALMA_H2C);if(!window.jspdf)await almaJs(ALMA_JSPDF);
   const box=document.createElement('div');box.style.cssText='position:fixed;left:-12000px;top:0;background:#fff';box.innerHTML='<style>'+ALMA_VOU_CSS+'</style>'+almaVouHtml();document.body.appendChild(box);
   try{const cv=await window.html2canvas(box.querySelector('.alma-sol'),{scale:2,backgroundColor:'#ffffff',logging:false});

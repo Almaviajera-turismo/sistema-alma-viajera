@@ -39,7 +39,7 @@ const ALMA_SOL_CSS=`
 .alma-sol .chk{display:inline-block;width:17px;height:17px;border:1.5px solid #8b6db5;border-radius:3px;vertical-align:middle;text-align:center;line-height:15px;font-weight:700;cursor:pointer;margin:0 4px}
 .alma-sol .legal{font-size:9.5px;line-height:1.45;font-weight:600}
 .alma-sol .firma{text-align:right;margin-top:34px}.alma-sol .firma span{display:inline-block;border-top:1.5px dotted #555;width:220px;text-align:center;padding-top:3px;font-weight:700}
-@media print{@page{size:A4 portrait;margin:8mm}.alma-sol{width:100%;padding:0}.alma-sol .ed{border-bottom-color:#999}.alma-sol .ed:focus{background:none}}`;
+@media print{@page{size:A4 portrait;margin:8mm}html,body{margin:0}.alma-sol .firma,.alma-sol .legal{break-inside:avoid}.alma-sol .ed{border-bottom-color:#999}.alma-sol .ed:focus{background:none}}`;
 (function(){const s=document.createElement('style');s.textContent=ALMA_SOL_CSS;document.head.appendChild(s)})();
 let almaSolId=null;
 function almaSolFecha(d){if(!d)return '';const p=String(d).slice(0,10).split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:String(d)}
@@ -101,10 +101,12 @@ function almaSolGuardar(){const b=findBooking(almaSolId);if(!b)return;const p=st
   if(k.startsWith('p.')){if(p&&(p[k.slice(2)]||'')!==v){p[k.slice(2)]=v;cp=true}}else if((b[k]||'')!==v&&!(k==='solTransport'&&v===(b.transport||''))&&!(k==='solHotel'&&v===(b.hotel||''))){b[k]=v;cb=true}});
  if(cb||cp)save()}
 function almaSolHtml(){const n=$('almaSolDoc').cloneNode(true);n.style.zoom='';n.querySelectorAll('[contenteditable]').forEach(x=>x.removeAttribute('contenteditable'));return n.outerHTML}
+/* Imprime en UNA hoja A4: mide el contenido y lo achica lo necesario (área útil ≈ 733 × 1060 px con márgenes de 8 mm) */
+function almaUnaHoja(w){const d=w.document.querySelector('.alma-sol');if(!d)return;d.style.zoom='';const h=d.scrollHeight,k=Math.min(733/760,1050/h);d.style.zoom=k.toFixed(3)}
 window.almaSolImprimir=()=>{almaSolGuardar();
- const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);
+ const f=document.createElement('iframe');f.style.cssText='position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0';document.body.appendChild(f);
  const w=f.contentWindow;w.document.open();w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Solicitud de reserva</title><style>'+ALMA_SOL_CSS+'body{margin:0}</style></head><body>'+almaSolHtml()+'</body></html>');w.document.close();
- const go=()=>{try{w.focus();w.print()}catch(e){window.print()}setTimeout(()=>f.remove(),60000)};
+ const go=()=>{almaUnaHoja(w);try{w.focus();w.print()}catch(e){window.print()}setTimeout(()=>f.remove(),60000)};
  const img=w.document.querySelector('img');if(img&&!img.complete)img.onload=go;else setTimeout(go,150)};
 window.almaSolPdf=async()=>{almaSolGuardar();const b=findBooking(almaSolId);
  try{if(!window.html2canvas)await almaJs(ALMA_H2C);if(!window.jspdf)await almaJs(ALMA_JSPDF);
