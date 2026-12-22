@@ -848,6 +848,18 @@ window.almaCotAdj = {
   },
   async borrar(path) { await storage('DELETE', 'object/' + CBUCKET + '/' + path); }
 };
+/* Vouchers adjuntos (Word/PDF hechos afuera): espacio privado "comprobantes", carpeta vouchers/ */
+window.almaVouAdjArch = {
+  async subir(file) {
+    const ext = String(file.name.split('.').pop() || '').toLowerCase();
+    const p = ALMA_OFFICE[ext] ? { blob: file, type: ALMA_OFFICE[ext], ext } : await prepareFile(file);
+    const base = String(file.name.replace(/\.[^.]+$/, '')).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.-]+/g, '_').slice(0, 60) || 'voucher';
+    const path = 'vouchers/' + stamp() + '-' + base + '.' + p.ext;
+    await storage('POST', 'object/' + CBUCKET + '/' + path, p.blob, { 'Content-Type': p.type, 'x-upsert': 'true' });
+    return path;
+  },
+  abrir(path, nombre) { return window.almaCotAdj.abrir(path, nombre); },
+};
 /* Al eliminar un pasajero (botón de socios): borra todas las fotos de su pasaporte */
 window.almaBorrarDocsPasajero = async pid => {
   try {

@@ -160,3 +160,112 @@ window.almaVouSalida=async tipo=>{if(!ALMA_VOU_CUR?.anulado&&!(await almaVouGuar
    const ca=box.querySelector('.vcarta');if(ca)await pegar(ca,true);
    doc.save(nom+'.pdf')}finally{box.remove()}
  }catch(e){alert('No se pudo generar el PDF: '+e.message)}};
+
+/* ---------- 📎 Adjuntar voucher: lee un voucher hecho afuera (Word .doc/.docx o PDF) y lo pasa al formato del sistema ----------
+   Todo se lee en el navegador, sin IA ni servicios pagos. El archivo original queda guardado junto al voucher. */
+/* Texto de un .doc binario (Word 97-2003): el cuerpo suele estar guardado como texto de 8 bits (cp1252) o UTF-16.
+   Se toman las tiras de caracteres legibles y se elige la versión con más palabras clave de voucher. */
+const ALMA_CP1252={128:'€',130:'‚',131:'ƒ',132:'„',133:'…',134:'†',135:'‡',136:'ˆ',137:'‰',138:'Š',139:'‹',140:'Œ',142:'Ž',145:'‘',146:'’',147:'“',148:'”',149:'•',150:'–',151:'—',152:'˜',153:'™',154:'š',155:'›',156:'œ',158:'ž',159:'Ÿ'};
+function almaVouDocTexto(u8){
+ const ok=c=>c===9||c===13||c===11||c===7||(c>=32&&c<127)||c>=160||ALMA_CP1252[c];
+ let a='',run='';const flush=()=>{if(run.replace(/[\s\x07]/g,'').length>=4&&!/^(.)\1{5,}$/.test(run.trim()))a+=run+'\n';run=''};
+ for(let i=0;i<u8.length;i++){const c=u8[i];if(ok(c)&&c!==255&&c!==0)run+=c===7?'\n':c===11?'\n':c===13?'\n':(ALMA_CP1252[c]||String.fromCharCode(c));else flush()}flush();
+ let b='';run='';for(let i=0;i+1<u8.length;i+=2){const c=u8[i]|(u8[i+1]<<8);if(c===9||c===13||c===7||c===11||(c>=32&&c<0xd800&&c!==0xffff))run+=c===7||c===11||c===13?'\n':String.fromCharCode(c);else{if(run.replace(/\s/g,'').length>=6)b+=run+'\n';run=''}}if(run.replace(/\s/g,'').length>=6)b+=run;
+ let b2='';run='';for(let i=1;i+1<u8.length;i+=2){const c=u8[i]|(u8[i+1]<<8);if(c===9||c===13||c===7||c===11||(c>=32&&c<0xd800&&c!==0xffff))run+=c===7||c===11||c===13?'\n':String.fromCharCode(c);else{if(run.replace(/\s/g,'').length>=6)b2+=run+'\n';run=''}}
+ const score=t=>(t.match(/Pasajero|Sírvase|Total Pax|Transfer|Ingreso al hotel|Duraci/gi)||[]).length;
+ return [a,b,b2].sort((x,y)=>score(y)-score(x))[0]}
+const almaVouLimpia=s=>String(s||'').replace(/-{3,}/g,' ').replace(/[ \t\u00a0]+/g,' ').replace(/\s*\n\s*/g,'\n').trim();
+function almaVouFecha(s){const m=String(s||'').match(/(\d{1,2})\s*[\/.-]\s*(\d{1,2})\s*[\/.-]\s*(\d{2,4})/);if(!m)return '';let y=m[3].length===2?'20'+m[3]:m[3];return y+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0')}
+function almaVouSuma(d,n){if(!d||!n)return '';const t=new Date(d+'T12:00:00Z');t.setUTCDate(t.getUTCDate()+Number(n));return t.toISOString().slice(0,10)}
+/* Arma los datos del voucher (cupones + carta) a partir del texto del voucher adjunto */
+function almaVouParse(txt){
+ txt=String(txt||'').replace(/\r/g,'\n').replace(/[\x07\x0b\f]/g,'\n').split('\n').filter(l=>!/SHAPE|MERGEFORMAT|INCLUDEPICTURE|HYPERLINK|Cerrito\s+228|2671\s*3436|4992\s*4267/i.test(l)).join('\n');
+ const partes=txt.split(/(?=Nombre\s+del\s+Pasajero\s*:)/i).filter(p=>/Nombre\s+del\s+Pasajero\s*:/i.test(p));
+ const res={pasajero:'',totalPax:'',firma:'',cupones:[],cartaOn:false,cartaAuto:false,cartaTitulo:'',cartaTexto:''};
+ let resto='';
+ partes.forEach((p,i)=>{
+  const un=p.replace(/\s+/g,' ');
+  const pax=(p.match(/Nombre\s+del\s+Pasajero\s*:\s*([^\n]+)/i)||[])[1]||'';
+  const tot=(un.match(/Total\s+Pax\s*:?\s*(\d{1,3})/i)||[])[1]||'';
+  const c={tipo:'servicios',prestador:'',direccion:'',tel:'',in:'',inVuelo:'',out:'',outVuelo:'',servicios:'',nota:'',ref:''};
+  const tin=un.match(/Transfer\s+In\s*:\s*(\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{2,4})\s*([A-Z0-9]{1,3}\s?\d{2,5})?/i),tout=un.match(/Transfer\s+Out\s*:\s*(\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{2,4})\s*([A-Z0-9]{1,3}\s?\d{2,5})?/i);
+  const ing=un.match(/Ingreso\s+al\s+hotel\s*:\s*(\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{2,4})/i),dur=un.match(/Duraci[oó]n\s*:\s*(\d{1,3})\s*NOCHES?/i);
+  if(ing){c.tipo='alojamiento';c.in=almaVouFecha(ing[1]);if(dur)c.out=almaVouSuma(c.in,dur[1])}
+  if(tin){c.in=almaVouFecha(tin[1]);c.inVuelo=(tin[2]||'').trim()}if(tout){c.out=almaVouFecha(tout[1]);c.outVuelo=(tout[2]||'').trim()}
+  // servicios: desde «Sírvase…» hasta la firma / «A:»
+  let s=(p.match(/S[ií]rvase\s+suministrar\s+los\s+siguientes\s+servicios\s*:\s*([\s\S]*?)(?=\n[^\n]*por\s+Alma\s+Viajera|\n\s*A\s*:\s|$)/i)||[])[1]||'';
+  const ref=s.match(/\(?\s*REF\s*[:.]?\s*([A-Z0-9]+(?:-[A-Z0-9]+)*)\s*\)?/i)||s.match(/RESERVA\s*N[°ºo]?\s*[:.]?\s*([A-Z0-9]+(?:-[A-Z0-9]+)*)/i);if(ref){c.ref=ref[1];s=s.replace(ref[0],' ')}
+  // nota: desde RECONFIRMAR / *CHECK / *No se incluyen
+  const k=s.search(/RECONFIRMAR|\*\s*CHECK|\*\s*No\s+se\s+incluyen|CHECK\s+IN/i);let nota='';if(k>=0){nota=s.slice(k);s=s.slice(0,k)}
+  c.servicios=almaVouLimpia(s).replace(/\n/g,' ').replace(/\s*\/\/\/\s*/g,'  ///  ').trim();
+  c.nota=almaVouLimpia(nota).replace(/\s*(\*No se incluyen)/i,'\n$1').replace(/OUT(\d)/i,'OUT $1');
+  if(c.tipo==='alojamiento'&&dur&&c.servicios&&!/^\d+\s*NOCHES/i.test(c.servicios)){}
+  else if(c.tipo==='alojamiento')c.servicios=c.servicios.replace(/^\d+\s*NOCHES\s+DE\s+/i,'').replace(/\s+DEL\s+\d{1,2}\s*(AL\s+\d{1,2}\/\d{1,2}\/\d{2,4}|\/.*)$/i,'').replace(/\s+DEL\s+\d.*$/i,'');
+  const fi=almaVouLimpia((p.match(/\n\s*([^\n]*?)\s*por\s+Alma\s+Viajera/i)||[])[1]||'');if(fi&&!res.firma)res.firma=fi;
+  const sinFirma=t=>res.firma?t.split('\n').filter(l=>l.trim()!==res.firma).join('\n').trim():t;c.nota=sinFirma(c.nota);c.servicios=sinFirma(c.servicios);
+  // prestador: después de «A:»
+  const pm=p.match(/\n\s*A\s*:\s*([\s\S]*)$/);
+  if(pm){const L=almaVouLimpia(pm[1]).split(/\n|\t/).map(x=>x.trim()).filter(Boolean);
+   const cuerpo=[],tels=[];let nom='';
+   for(const l of L){if(/^(Se[ñn]ores pasajeros|USHUAIA|EL CALAFATE)\b/.test(l)&&nom&&cuerpo.length+tels.length>=1)break;if(!nom){nom=l;continue}if(/\b(TE|TEL|Tel[eé]fono|Whats?app|Guardia|Cel)\b|\+?\d[\d\s-]{6,}/i.test(l))tels.push(l);else if(cuerpo.length<2)cuerpo.push(l);if(tels.length>=2)break}
+   c.prestador=nom.replace(/\s+/g,' ').trim();c.direccion=cuerpo.join(' - ');c.tel=tels.join(' · ').replace(/\s{2,}/g,' · ').trim();
+   if(i===partes.length-1)resto=pm[1]}
+  if(!res.pasajero)res.pasajero=almaVouLimpia(pax);if(!res.totalPax)res.totalPax=String(Number(tot)||'');
+  res.cupones.push(c)});
+ // carta al pasajero: desde «Señores pasajeros» hasta «Buen viaje»
+ const cm=txt.match(/([^\n]{4,80})\n+\s*Se[ñn]ores\s+pasajeros[\s\S]*?(?=¡?\s*Buen\s+viaje|$)/i);
+ if(cm){const ini=txt.indexOf(cm[0]);const cuerpo=cm[0].slice(cm[1].length);
+  res.cartaOn=true;res.cartaTitulo=cm[1].trim();
+  res.cartaTexto=cuerpo.replace(/\r/g,'').split(/\n\s*\n|\n(?=[A-ZÁÉÍÓÚÑ ]{4,}:)/).map(x=>x.replace(/\s*\n\s*/g,' ').replace(/^\.\s*$/,'').trim()).filter(Boolean).join('\n\n')}
+ return res}
+async function almaVouDocxTexto(buf){const u8=new Uint8Array(buf),dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength);
+ let e=-1;for(let i=u8.length-22;i>=Math.max(0,u8.length-66000);i--)if(dv.getUint32(i,true)===0x06054b50){e=i;break}if(e<0)throw new Error('El archivo .docx está dañado');
+ const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true),xml='';const dec=new TextDecoder('utf-8');
+ for(let k=0;k<n;k++){const met=dv.getUint16(p+10,true),cs=dv.getUint32(p+20,true),fl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true),name=dec.decode(u8.subarray(p+46,p+46+fl));p+=46+fl+xl+cl;
+  if(!/^word\/(document|header\d*|footer\d*)\.xml$/.test(name))continue;const lfl=dv.getUint16(lo+26,true),lxl=dv.getUint16(lo+28,true),data=u8.subarray(lo+30+lfl+lxl,lo+30+lfl+lxl+cs);
+  let raw=data;if(met===8){const ds=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));raw=new Uint8Array(await new Response(ds).arrayBuffer())}
+  if(name==='word/document.xml')xml=dec.decode(raw)+xml}
+ return xml.replace(/<w:tab\/>/g,'\t').replace(/<w:br[^>]*\/>/g,'\n').replace(/<\/w:p>/g,'\n').replace(/<\/w:tc>/g,'\n').replace(/<w:instrText[^>]*>[\s\S]*?<\/w:instrText>/g,'').replace(/<[^>]+>/g,'').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&')}
+
+async function almaVouPdfTexto(buf){if(!window.pdfjsLib)await almaJs('https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js');const L=window.pdfjsLib;if(!L.GlobalWorkerOptions.workerSrc)L.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+ const pdf=await L.getDocument({data:new Uint8Array(buf)}).promise;let out='';
+ for(let n=1;n<=pdf.numPages;n++){const tc=await (await pdf.getPage(n)).getTextContent(),filas=[];
+  for(const it of tc.items){if(!it.str)continue;const y=Math.round(it.transform[5]),x=it.transform[4];let f=filas.find(r=>Math.abs(r.y-y)<=3);if(!f)filas.push(f={y,its:[]});f.its.push({x,s:it.str,w:it.width||0})}
+  filas.sort((a,b)=>b.y-a.y).forEach(f=>{f.its.sort((a,b)=>a.x-b.x);let l='',fin=null;for(const i of f.its){if(fin!=null&&i.x-fin>25)l+='\n';else if(fin!=null&&i.x-fin>2)l+=' ';l+=i.s;fin=i.x+i.w}out+=l+'\n'});out+='\n'}
+ return out}
+let ALMA_VOU_ADJ=null,ALMA_VOU_FILE=null;const almaVouCupN=n=>n+(n===1?' cupón':' cupones');
+{const head=document.querySelector('#vouchers .panelhead');if(head&&!$('almaVouAdjBtn')){head.querySelector('button')?.insertAdjacentHTML('beforebegin','<button class="btn ghost" type="button" id="almaVouAdjBtn" onclick="$(\'almaVouAdjFile\').click()" style="margin-right:8px">📎 Adjuntar voucher</button>');
+  head.insertAdjacentHTML('beforeend','<input type="file" id="almaVouAdjFile" accept=".doc,.docx,.pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf" hidden>')}
+ const btn=$('almaVouAdjBtn');if(btn)btn.setAttribute('onclick','almaVouAdjElegir()');
+ $('almaVouAdjFile')?.addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)almaVouAdjLeer(f)})}
+window.almaVouAdjElegir=()=>$('almaVouAdjFile').click();
+async function almaVouAdjLeer(file){const ext=String(file.name.split('.').pop()||'').toLowerCase();let txt='';
+ try{const buf=await file.arrayBuffer();
+  if(ext==='docx')txt=await almaVouDocxTexto(buf);else if(ext==='pdf')txt=await almaVouPdfTexto(buf);else if(ext==='doc')txt=almaVouDocTexto(new Uint8Array(buf));
+  else{alert('Adjuntá el voucher en Word (.doc o .docx) o en PDF.');return}}
+ catch(e){alert('No se pudo leer el archivo: '+e.message);return}
+ const d=almaVouParse(txt);
+ if(!d.cupones.length){if(confirm('No encontré cupones con el formato de voucher («Nombre del Pasajero», «Sírvase suministrar los siguientes servicios»…) en «'+file.name+'».\n\n¿Querés armar el voucher a mano y dejar el archivo adjunto igual?')){ALMA_VOU_ADJ={datos:null,file};almaVouAdjReserva(null)}return}
+ ALMA_VOU_ADJ={datos:d,file};
+ const ap=almaNorm(String(d.pasajero||'').replace(/&.*$/,'')).split(/\s+/).filter(w=>w.length>2);
+ const cand=state.bookings.filter(b=>accountStatus(b)!=='Baja'&&ap.length&&almaNorm([b.client,...almaViajeros(b).map(i=>almaPax(i)?.name)].join(' ')).includes(ap[0]));
+ almaVouAdjReserva(cand)}
+function almaVouAdjReserva(cand){almaVouElegir();$('almaVouPick').addEventListener('close',()=>setTimeout(()=>{ALMA_VOU_ADJ=null},0),{once:true});const s=$('almaVouRes');
+ if(cand&&cand.length){const fs=d=>d.cupones?.map(c=>c.in).filter(Boolean).sort()[0]||'',f0=fs(ALMA_VOU_ADJ.datos||{}),dep=b=>b.departure||findGroup(b.groupId)?.departure||'';
+  const mejor=cand.slice().sort((a,b)=>Math.abs(Date.parse(dep(a)||'2100-01-01')-Date.parse(f0||'2000-01-01'))-Math.abs(Date.parse(dep(b)||'2100-01-01')-Date.parse(f0||'2000-01-01')))[0];s.value=mejor.id;const q=$('almaVouResBuscar');if(q)q.value=''}
+ const h=document.querySelector('#almaVouPick .hint');if(h)h.innerHTML=ALMA_VOU_ADJ?.datos?'Leí <b>'+esc(ALMA_VOU_ADJ.file.name)+'</b>: '+almaVouCupN(ALMA_VOU_ADJ.datos.cupones.length)+' para <b>'+esc(ALMA_VOU_ADJ.datos.pasajero||'')+'</b> — Elegí a qué reserva corresponde'+(cand&&cand.length?' (ya marqué la que coincide)':'')+'.':'Elegí a qué reserva corresponde el voucher adjunto.'}
+const almaVouNuevoBase=window.almaVouNuevo;
+window.almaVouNuevo=id=>{const adj=ALMA_VOU_ADJ;ALMA_VOU_ADJ=null;ALMA_VOU_FILE=adj?.file||null;
+ if(!adj){const h=document.querySelector('#almaVouPick .hint');if(h)h.textContent='Se completa solo con los datos de la reserva (pasajeros, hoteles, fechas). Después podés editar todo.';return almaVouNuevoBase(id)}
+ almaVouNuevoBase(id);const b=id?findBooking(id):null,base=ALMA_VOU_D,d=adj.datos;
+ if(d){ALMA_VOU_D=Object.assign({},base,{pasajero:d.pasajero||base.pasajero,totalPax:d.totalPax||base.totalPax,firma:d.firma||base.firma,cupones:d.cupones,cartaOn:d.cartaOn,cartaAuto:!d.cartaOn,cartaTitulo:d.cartaOn?d.cartaTitulo:base.cartaTitulo,cartaTexto:d.cartaOn?d.cartaTexto:almaVouCarta(Object.assign({},base,{cupones:d.cupones}))});
+  if(!b){const ins=d.cupones.map(c=>c.in).filter(Boolean).sort();ALMA_VOU_D.reservaId=null}}
+ $('almaVouAviso').innerHTML='<p class="hint" style="margin:0 0 10px;background:#eef7ee;border-radius:10px;padding:8px 10px">📎 '+(d?'Pasé el voucher adjunto <b>'+esc(adj.file.name)+'</b> al formato del sistema ('+almaVouCupN(d.cupones.length)+(d.cartaOn?' + carta':'')+'). <b>Revisá los datos</b> y tocá «Guardar y numerar».':'Archivo adjunto: <b>'+esc(adj.file.name)+'</b>. Completá los cupones a mano.')+' El archivo original queda guardado con el voucher.</p>'+$('almaVouAviso').innerHTML;
+ almaVouMostrar()};
+{const g=window.almaVouGuardar;window.almaVouGuardar=async(...a)=>{const f=ALMA_VOU_FILE;
+  if(f&&ALMA_VOU_D&&!ALMA_VOU_D.original&&window.almaVouAdjArch){try{const path=await window.almaVouAdjArch.subir(f);ALMA_VOU_D.original={path,nombre:f.name}}catch(e){if(!confirm('No se pudo guardar el archivo original ('+e.message+'). ¿Guardar el voucher igual?'))return false}}
+  const r=await g(...a);if(r)ALMA_VOU_FILE=null;almaVouOrig();return r}}
+window.almaVouOrigAbrir=()=>{const o=ALMA_VOU_D?.original;if(o)window.almaVouAdjArch.abrir(o.path,o.nombre)};
+function almaVouOrig(){let el=$('almaVouOrig');const o=ALMA_VOU_D?.original;if(!el){$('almaVouAviso')?.insertAdjacentHTML('afterend','<div id="almaVouOrig"></div>');el=$('almaVouOrig')}
+ el.innerHTML=o?'<p class="hint" style="margin:0 0 10px">📎 Voucher original: <a href="#" onclick="event.preventDefault();almaVouOrigAbrir()">'+esc(o.nombre)+'</a></p>':''}
+{const m=almaVouMostrar;almaVouMostrar=(...a)=>{const r=m(...a);almaVouOrig();return r}}
