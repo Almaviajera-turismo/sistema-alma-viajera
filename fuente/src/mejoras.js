@@ -1296,3 +1296,12 @@ document.addEventListener('focusin',e=>{const f=e.target?.form;if(f&&e.target.ty
 {const st=document.createElement('style');st.textContent='.alma-fch-mal{border-color:#d92d20!important;box-shadow:0 0 0 3px rgba(217,45,32,.15)!important;background:#fff6f5!important}.alma-fch-ojo{border-color:#f79009!important;background:#fffaeb!important}.alma-fch-msg{display:block;margin-top:5px;font-size:12px;font-weight:700;color:#b42318;line-height:1.35}.alma-fch-msg.ojo{color:#b54708}';document.head.appendChild(st)}
 document.addEventListener('reset',e=>{const f=e.target;if(f?.querySelectorAll){f.querySelectorAll('.alma-fch-msg').forEach(x=>x.remove());f.querySelectorAll('.alma-fch-mal,.alma-fch-ojo').forEach(x=>x.classList.remove('alma-fch-mal','alma-fch-ojo'))}},true);
 {const o=window.editBooking;if(o)window.editBooking=(...a)=>{const r=o(...a);setTimeout(()=>{const f=$('editBookingForm');if(f)almaFchPintar(f)},60);return r}}
+
+/* Pago a proveedor: opción visible «Efectivo de la caja de la oficina» en «¿Desde qué cuenta se pagó?»
+   (pasa el medio a Efectivo: el egreso sale de la caja del punto de venta elegido) y aviso de qué caja se descuenta */
+{const f=$('supplierForm'),s=f?.elements.source;
+ if(s&&![...s.options].some(o=>o.value==='__efectivo')){s.add(new Option('💵 Efectivo de la caja de la oficina','__efectivo'),s.options[1]||null)}
+ const w=$('almaOrigWrap');if(w&&!$('almaEfeAviso'))w.insertAdjacentHTML('afterend','<p class="hint full" id="almaEfeAviso" style="display:none;margin:0;background:#eef7ee;border-radius:10px;padding:8px 10px"></p>');
+ const pinta=()=>{const a=$('almaEfeAviso');if(!a||!f)return;const ef=f.elements.method.value==='Efectivo';a.style.display=ef?'':'none';if(ef)a.innerHTML='💵 Sale del <b>efectivo de la caja '+esc(cashboxName(f.elements.cashbox.value)||'de la oficina')+'</b> (el punto de venta que registra el egreso). Para efectivo, la fecha tiene que ser hoy.'};
+ f?.addEventListener('change',e=>{if(e.target.name==='source'&&e.target.value==='__efectivo'){f.elements.method.value='Efectivo';f.elements.source.value='';almaOrigSync()}if(['method','source','cashbox'].includes(e.target.name))setTimeout(pinta,0)});
+ const o=window.openSupplierPayment;window.openSupplierPayment=(...a)=>{const r=o(...a);setTimeout(pinta,0);return r}}
