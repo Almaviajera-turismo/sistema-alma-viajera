@@ -1305,3 +1305,28 @@ document.addEventListener('reset',e=>{const f=e.target;if(f?.querySelectorAll){f
  const pinta=()=>{const a=$('almaEfeAviso');if(!a||!f)return;const ef=f.elements.method.value==='Efectivo';a.style.display=ef?'':'none';if(ef)a.innerHTML='💵 Sale del <b>efectivo de la caja '+esc(cashboxName(f.elements.cashbox.value)||'de la oficina')+'</b> (el punto de venta que registra el egreso). Para efectivo, la fecha tiene que ser hoy.'};
  f?.addEventListener('change',e=>{if(e.target.name==='source'&&e.target.value==='__efectivo'){f.elements.method.value='Efectivo';f.elements.source.value='';almaOrigSync()}if(['method','source','cashbox'].includes(e.target.name))setTimeout(pinta,0)});
  const o=window.openSupplierPayment;window.openSupplierPayment=(...a)=>{const r=o(...a);setTimeout(pinta,0);return r}}
+
+/* ---------- Proveedores: una tarjeta por operador con su lista de deudas y botón «Pagar» en cada una ----------
+   Reemplaza la tabla «Proveedores registrados» (que en el celular cortaba la columna de acciones). */
+const ALMA_PV_ABIERTO=new Set();
+function almaPvCard(p){const es=providerExpenses(p),mon=['USD','ARS'].filter(c=>es.some(e=>e.currency===c));
+ const pend=es.filter(e=>Number(e.amount)-paidSupplier(e)>.001).sort((a,b)=>(expenseNextDue(a)?.date||'9999').localeCompare(expenseNextDue(b)?.date||'9999'));
+ const sal=mon.map(c=>{const ss=es.filter(e=>e.currency===c),a=ss.reduce((s,e)=>s+Number(e.amount),0),pg=ss.reduce((s,e)=>s+paidSupplier(e),0);return {c,a,pg,s:a-pg}});
+ const abierto=ALMA_PV_ABIERTO.has(p.id);
+ return '<div class="alma-pv'+(pend.length?' debe':'')+'"><div class="alma-pv-hd" onclick="almaPvToggle(&quot;'+p.id+'&quot;)"><div class="n"><b>'+esc(p.name)+'</b><span class="sub">'+esc(p.category||'—')+(p.contact||p.phone?' · '+esc(p.contact||p.phone):'')+'</span></div>'
+  +'<div class="s">'+(sal.length?sal.map(x=>'<div><span class="sub">Debemos</span><b'+(x.s>.001?' class="rojo"':'')+'>'+money(x.s,x.c)+'</b></div>').join(''):'<span class="sub">Sin compromisos</span>')+'</div>'
+  +'<div class="f">'+(pend.length?'<span class="alma-pv-n">'+pend.length+' a pagar</span>':'')+(es.length?'<span class="alma-pv-ch">'+(abierto?'▲':'▼')+'</span>':'')+'</div></div>'
+  +(abierto?'<div class="alma-pv-body">'+(sal.length?'<div class="alma-pv-tot">'+sal.map(x=>'<span>'+x.c+': comprometido '+money(x.a,x.c)+' · pagado '+money(x.pg,x.c)+' · <b>saldo '+money(x.s,x.c)+'</b></span>').join('')+'</div>':'')
+   +(pend.length?pend.map(e=>{const s=Number(e.amount)-paidSupplier(e);return '<div class="alma-pv-it"><div class="t"><b>'+esc(e.concept||'Compromiso')+'</b><span class="sub">'+esc(operationTitle(e.operationKey||'GENERAL'))+'</span><span class="sub">'+expenseDueCell(e)+'</span></div><div class="m"><span class="sub">Total '+money(e.amount,e.currency)+(paidSupplier(e)>.001?' · pagado '+money(paidSupplier(e),e.currency):'')+'</span><b>'+money(s,e.currency)+'</b></div><button class="btn tiny" type="button" onclick="event.stopPropagation();openSupplierPayment(&quot;'+e.id+'&quot;)">💵 Pagar</button></div>'}).join(''):'<p class="sub" style="margin:6px 0">No le debemos nada'+(es.length?' (todo saldado)':'')+'.</p>')
+   +'<div class="alma-pv-acc"><button class="btn ghost tiny" type="button" onclick="openProviderProfile(&quot;'+p.id+'&quot;)">📒 Ver cuenta completa</button><button class="btn ghost tiny" type="button" onclick="openProvider(&quot;'+p.id+'&quot;)">✎ Editar proveedor</button></div></div>':'')+'</div>'}
+window.almaPvToggle=id=>{ALMA_PV_ABIERTO.has(id)?ALMA_PV_ABIERTO.delete(id):ALMA_PV_ABIERTO.add(id);renderProviders()};
+{const o=renderProviders;renderProviders=(...a)=>{const r=o(...a);const el=$('providersTable');if(!el||!adminView())return r;
+ const q=String($('supplierSearch')?.value||'').toLocaleLowerCase('es-AR').trim();
+ const deuda=p=>providerExpenses(p).reduce((s,e)=>s+Math.max(0,Number(e.amount)-paidSupplier(e))*(e.currency==='USD'?1500:1),0);
+ const pp=state.providers.filter(p=>[p.name,p.category,p.contact].join(' ').toLocaleLowerCase('es-AR').includes(q)).sort((a,b)=>deuda(b)-deuda(a)||String(a.name).localeCompare(String(b.name),'es'));
+ el.innerHTML=pp.length?'<p class="hint" style="margin:0 0 8px">Tocá un operador para ver lo que le debemos y pagar cada compromiso.</p>'+pp.map(almaPvCard).join(''):'<p class="empty">Todavía no hay proveedores registrados</p>';return r}}
+{const st=document.createElement('style');st.textContent='.alma-pv{border:1px solid var(--line,#e5e1ee);border-radius:14px;margin:0 0 8px;background:var(--panel,#fff);overflow:hidden}.alma-pv.debe{border-left:4px solid #d97706}'
+ +'.alma-pv-hd{display:flex;gap:10px;align-items:center;padding:10px 12px;cursor:pointer}.alma-pv-hd .n{flex:1;min-width:0}.alma-pv-hd .s{text-align:right}.alma-pv-hd .s div{display:flex;flex-direction:column;align-items:flex-end}.alma-pv-hd .s b{white-space:nowrap}.alma-pv-hd .rojo{color:#b42318}.alma-pv-hd .f{display:flex;flex-direction:column;align-items:center;gap:4px}'
+ +'.alma-pv-n{font-size:11px;font-weight:700;background:#fef3c7;color:#92400e;border-radius:999px;padding:2px 8px;white-space:nowrap}.alma-pv-ch{font-size:11px;opacity:.6}'
+ +'.alma-pv-body{border-top:1px solid var(--line,#e5e1ee);padding:8px 12px 10px;background:var(--soft,#faf9fc)}.alma-pv-tot{display:flex;flex-direction:column;gap:2px;font-size:12px;margin:0 0 8px}'
+ +'.alma-pv-it{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid var(--line,#e5e1ee);border-radius:10px;background:var(--panel,#fff);padding:8px 10px;margin:0 0 6px}.alma-pv-it .t{flex:1;min-width:180px}.alma-pv-it .m{text-align:right;display:flex;flex-direction:column}.alma-pv-acc{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}';document.head.appendChild(st)}
