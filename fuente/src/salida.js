@@ -18,6 +18,8 @@ window.almaRenderGroupFicha=()=>{
   +almaFila('Salida',fmt(g.departure)||'—')
   +almaFila('Regreso',fmt(g.returnDate)||'—')
   +almaFila('Duración',n==null?'—':(n+1)+' días · '+almaNochesAloj(g,g.departure,g.returnDate)+' noches de alojamiento'+(g.nights!==''&&g.nights!=null?'':' (calculadas)'))
+  +almaFila('Hotel/es',g.hotel?esc(g.hotel):'<span class="sub">Sin cargar · tocá «Editar salida»</span>')
+  +almaFila('Régimen',esc(g.meals||'—'))
   +almaFila('Precio por pasajero',money(g.price,c))
   +almaFila('Impuestos por pasajero',money(Number(g.taxes||0),c))
   +almaFila('Gastos administrativos por pasajero',money(Number(g.adminFee||0),c))

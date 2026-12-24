@@ -568,6 +568,10 @@ out = out.replace("b.kind==='individual'?(b.fileNumber||'Sin file'):'Aéreo'}", 
 # Editar reserva: el aviso de vencimientos dice las fechas y aclara que no se guardó nada
 fsub("if(next.depositDueDate&&next.balanceDueDate&&next.balanceDueDate<next.depositDueDate){alert('El vencimiento del saldo no puede ser anterior al de la seña');return}", "if(next.depositDueDate&&next.balanceDueDate&&next.balanceDueDate<next.depositDueDate){alert('No se guardaron los cambios: la seña vence el '+fmt(next.depositDueDate)+' y el saldo el '+fmt(next.balanceDueDate)+'.\\n\\nEl saldo no puede vencer antes que la seña. Revisá el año de «Vencimiento de la seña» (o dejalo vacío si ya pagó la seña) y volvé a guardar.');return}")
 
+# Recibos de salidas grupales: el hotel y el régimen salen de la salida si la reserva no tiene los suyos
+fsub("transport:b.transport||'Según programa',hotel:b.hotel||'Según programa',", "transport:b.transport||'Según programa',hotel:b.hotel||pg?.hotel||'Según programa',")
+fsub("transport:b.transport||'Según programa',hotel:b.hotel||'Según programa',", "transport:b.transport||'Según programa',hotel:b.hotel||g?.hotel||'Según programa',")
+
 # Control: el código de la app tiene que compilar (evita publicar una página rota)
 import re as _re, shutil as _sh, subprocess as _sp, tempfile as _tf
 _m = _re.search(r'<script type="text/plain" id="almaAppSource">([\s\S]*?)</script>', out)
