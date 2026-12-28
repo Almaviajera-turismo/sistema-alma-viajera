@@ -753,6 +753,16 @@ window.almaSan = {
     if (!r.ok) throw new Error((await r.text()) || ('error ' + r.status));
   },
 };
+/* Usos de la rentabilidad (tabla rentabilidad_usos, solo socios) */
+window.almaRent = {
+  async pedir(method, path, body) {
+    const r = await fetch(CFG.url + '/rest/v1/rentabilidad_usos' + path, { method, headers: { apikey: CFG.key, Authorization: 'Bearer ' + await token(), 'Content-Type': 'application/json', Prefer: 'return=representation' }, body: body ? JSON.stringify(body) : undefined });
+    const t = await r.text(); if (!r.ok) throw new Error(t || ('error ' + r.status)); return t ? JSON.parse(t) : null;
+  },
+  listar() { return this.pedir('GET', '?select=*&order=fecha.desc,creado.desc'); },
+  async crear(u) { const [v] = await this.pedir('POST', '', u); return v; },
+  async anular(id) { const [v] = await this.pedir('PATCH', '?id=eq.' + encodeURIComponent(id), { anulado: new Date().toISOString(), anulado_por: (typeof currentDemoOperator === 'function' ? currentDemoOperator() : null) }); return v; },
+};
 /* Vouchers de servicios (tabla vouchers): numeración correlativa del servidor; no se borran, se anulan */
 window.almaVou = {
   async h(extra) { return { apikey: CFG.key, Authorization: 'Bearer ' + await token(), ...(extra || {}) }; },
