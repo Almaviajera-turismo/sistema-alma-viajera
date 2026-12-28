@@ -40,6 +40,7 @@ function almaRentNeto(b){const c=cur(b),act=x=>accountStatus(x)!=='Baja';let net
  if(b.kind==='grupal'&&b.groupId){const gs=state.expenses.filter(e=>e.operationKey==='G:'+b.groupId&&!e.bookingId);
   if(gs.length){const bs=state.bookings.filter(x=>x.groupId===b.groupId&&act(x)),tv=bs.reduce((s,x)=>s+total(x),0),k=tv>0?total(b)/tv:1/(bs.length||1);
    for(const e of gs){if(e.currency!==c){otraMon=true;continue}hay=true;neto+=Number(e.amount)*k;pag+=paidSupplier(e)*k}}}
+ if(!hay&&b.kind==='grupal'){const g=findGroup(b.groupId);if(g&&Number(g.netPerPax)>0&&(g.currency||'USD')===c){hay=true;neto=Number(g.netPerPax)+(b.roomType==='Single'?Number(g.netSingle||0):0)}}
  return {neto:almaR2(neto),pag:almaR2(pag),hay,otraMon}}
 function almaRentFila(b){const c=cur(b),venta=almaR2(total(b)),n=almaRentNeto(b),cob=almaR2(almaRentCobrado(b)),her=almaR2(almaRentHeredado(b)),usado=almaRentUsado(b.id);
  const gan=n.hay?almaR2(venta-n.neto):null,disp=n.hay?almaR2(Math.min(cob-n.neto,gan)-usado):null;
