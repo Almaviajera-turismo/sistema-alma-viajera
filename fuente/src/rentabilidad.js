@@ -37,10 +37,12 @@ function almaRentHeredado(b){return state.payments.filter(x=>x.bookingId===b.id&
 /* Neto del operador de una reserva: compromisos propios + parte de los compromisos de la salida (prorrateado por venta) */
 function almaRentNeto(b){const c=cur(b),act=x=>accountStatus(x)!=='Baja';let neto=0,pag=0,hay=false,otraMon=false;
  for(const e of state.expenses){if(e.bookingId===b.id||e.operationKey==='B:'+b.id){if(e.currency!==c){otraMon=true;continue}hay=true;neto+=Number(e.amount);pag+=paidSupplier(e)}}
- if(b.kind==='grupal'&&b.groupId){const gs=state.expenses.filter(e=>e.operationKey==='G:'+b.groupId&&!e.bookingId);
-  if(gs.length){const bs=state.bookings.filter(x=>x.groupId===b.groupId&&act(x)),tv=bs.reduce((s,x)=>s+total(x),0),k=tv>0?total(b)/tv:1/(bs.length||1);
-   for(const e of gs){if(e.currency!==c){otraMon=true;continue}hay=true;neto+=Number(e.amount)*k;pag+=paidSupplier(e)*k}}}
- if(!hay&&b.kind==='grupal'){const g=findGroup(b.groupId);if(g&&Number(g.netPerPax)>0&&(g.currency||'USD')===c){hay=true;neto=Number(g.netPerPax)+(b.roomType==='Single'?Number(g.netSingle||0):0)}}
+ if(!hay&&b.kind==='grupal'&&b.groupId){const g=findGroup(b.groupId),gs=state.expenses.filter(e=>e.operationKey==='G:'+b.groupId&&!e.bookingId&&e.currency===c);
+  otraMon=otraMon||state.expenses.some(e=>e.operationKey==='G:'+b.groupId&&!e.bookingId&&e.currency!==c);
+  const gTot=gs.reduce((s,e)=>s+Number(e.amount),0),gPag=gs.reduce((s,e)=>s+paidSupplier(e),0);
+  if(g&&Number(g.netPerPax)>0&&(g.currency||'USD')===c){ // neto por pasajero de la salida; lo pagado al operador de la salida se reparte en proporción
+   hay=true;neto=Number(g.netPerPax)+(b.roomType==='Single'?Number(g.netSingle||0):0);pag=gTot>0?Math.min(neto,gPag*neto/gTot):0}
+  else if(gs.length){const bs=state.bookings.filter(x=>x.groupId===b.groupId&&act(x)),tv=bs.reduce((s,x)=>s+total(x),0),k=tv>0?total(b)/tv:1/(bs.length||1);hay=true;neto=gTot*k;pag=gPag*k}}
  return {neto:almaR2(neto),pag:almaR2(pag),hay,otraMon}}
 function almaRentFila(b){const c=cur(b),venta=almaR2(total(b)),n=almaRentNeto(b),cob=almaR2(almaRentCobrado(b)),her=almaR2(almaRentHeredado(b)),usado=almaRentUsado(b.id);
  const gan=n.hay?almaR2(venta-n.neto):null,disp=n.hay?almaR2(Math.min(cob-n.neto,gan)-usado):null;
