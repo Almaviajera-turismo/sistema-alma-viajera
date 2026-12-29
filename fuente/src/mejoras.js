@@ -1339,3 +1339,13 @@ document.addEventListener('submit',e=>{const f=e.target;if(f?.id!=='supplierForm
  if(!confirm('El pago ('+money(amt,ex.currency)+') es '+money(dif,ex.currency)+' mayor que lo pendiente ('+money(pend,ex.currency)+').\n\n¿Ajusto el compromiso con '+(ex.provider||'el proveedor')+' de '+money(ex.amount,ex.currency)+' a '+money(Number(ex.amount)+dif,ex.currency)+' y registro el pago?')){e.preventDefault();e.stopImmediatePropagation();return}
  const ant=Number(ex.amount);ex.amount=Math.round((ant+dif)*100)/100;ex.notes=[ex.notes,'Ajustado de '+money(ant,ex.currency)+' a '+money(ex.amount,ex.currency)+' al pagar ('+fmt(today())+')'].filter(Boolean).join(' · ');
  audit('Compromiso ajustado al pagar','Proveedores',(ex.provider||'')+' · '+money(ant,ex.currency)+' → '+money(ex.amount,ex.currency))},true);
+
+/* Importes con coma: en el celular los campos numéricos no aceptan «,» como decimal.
+   Los campos de plata (paso 0,01) pasan a texto con teclado decimal y la coma se convierte en punto al escribir
+   («2.066,97» → «2066.97»). */
+function almaImporteCampo(el){if(!el||el.dataset.almaImp)return;el.dataset.almaImp='1';const v=el.value;el.type='text';el.setAttribute('inputmode','decimal');el.setAttribute('autocomplete','off');el.value=v}
+function almaImportesPrep(root){(root||document).querySelectorAll('input[type="number"][step="0.01"]').forEach(almaImporteCampo)}
+almaImportesPrep();
+document.addEventListener('focusin',e=>{const t=e.target;if(t?.matches?.('input[type="number"][step="0.01"]'))almaImporteCampo(t)},true);
+document.addEventListener('input',e=>{const t=e.target;if(!t?.dataset?.almaImp)return;let v=t.value;if(v.includes(',')){const n=v.replace(/\./g,'').replace(',','.');if(n!==v){const p=t.selectionStart-(v.length-n.length);t.value=n;try{t.setSelectionRange(p,p)}catch(_){}}}else if(/^\d{1,3}(\.\d{3})+$/.test(v)&&v.split('.').length>2)t.value=v.replace(/\./g,'')},true);
+new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1)almaImportesPrep(n)}).observe(document.body,{childList:true,subtree:true});
