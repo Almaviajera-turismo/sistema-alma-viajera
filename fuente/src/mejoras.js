@@ -1330,3 +1330,12 @@ window.almaPvToggle=id=>{ALMA_PV_ABIERTO.has(id)?ALMA_PV_ABIERTO.delete(id):ALMA
  +'.alma-pv-n{font-size:11px;font-weight:700;background:#fef3c7;color:#92400e;border-radius:999px;padding:2px 8px;white-space:nowrap}.alma-pv-ch{font-size:11px;opacity:.6}'
  +'.alma-pv-body{border-top:1px solid var(--line,#e5e1ee);padding:8px 12px 10px;background:var(--soft,#faf9fc)}.alma-pv-tot{display:flex;flex-direction:column;gap:2px;font-size:12px;margin:0 0 8px}'
  +'.alma-pv-it{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid var(--line,#e5e1ee);border-radius:10px;background:var(--panel,#fff);padding:8px 10px;margin:0 0 6px}.alma-pv-it .t{flex:1;min-width:180px}.alma-pv-it .m{text-align:right;display:flex;flex-direction:column}.alma-pv-acc{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}';document.head.appendChild(st)}
+
+/* Pago a proveedor mayor que lo pendiente (redondeos, diferencias de cambio, ajustes del operador):
+   en vez de bloquear, ofrece ajustar el compromiso al importe pagado y deja nota del ajuste. */
+document.addEventListener('submit',e=>{const f=e.target;if(f?.id!=='supplierForm')return;
+ const ex=state.expenses.find(z=>z.id===f.elements.expenseId?.value),amt=parseMoneyInput?Number(parseMoneyInput(f.elements.amount.value)):Number(f.elements.amount.value);if(!ex||!(amt>0))return;
+ const pend=Number(ex.amount)-paidSupplier(ex),dif=Math.round((amt-pend)*100)/100;if(dif<=0.001)return;
+ if(!confirm('El pago ('+money(amt,ex.currency)+') es '+money(dif,ex.currency)+' mayor que lo pendiente ('+money(pend,ex.currency)+').\n\n¿Ajusto el compromiso con '+(ex.provider||'el proveedor')+' de '+money(ex.amount,ex.currency)+' a '+money(Number(ex.amount)+dif,ex.currency)+' y registro el pago?')){e.preventDefault();e.stopImmediatePropagation();return}
+ const ant=Number(ex.amount);ex.amount=Math.round((ant+dif)*100)/100;ex.notes=[ex.notes,'Ajustado de '+money(ant,ex.currency)+' a '+money(ex.amount,ex.currency)+' al pagar ('+fmt(today())+')'].filter(Boolean).join(' · ');
+ audit('Compromiso ajustado al pagar','Proveedores',(ex.provider||'')+' · '+money(ant,ex.currency)+' → '+money(ex.amount,ex.currency))},true);
