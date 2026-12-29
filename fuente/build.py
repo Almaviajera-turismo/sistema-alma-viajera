@@ -576,10 +576,10 @@ fsub("transport:b.transport||'Según programa',hotel:b.hotel||'Según programa',
 
 # Cuenta compartida (cuenta.js): cobros, recibos y aviso del cobro usan la cuenta en común cuando «pagan juntos»
 fsub("amount>balance(b)+0.001){alert('El cobro debe ser mayor que cero y no superar el saldo de '+money(balance(b),cur(b)));return}const priorPaid=paid(b);const computedConcept=paymentConceptFor(total(b),priorPaid,amount);",
-     "amount>almaCtaSaldo(b)+0.001){alert('El cobro debe ser mayor que cero y no superar el saldo de '+money(almaCtaSaldo(b),cur(b))+(almaCtaJuntos(b)?' (cuenta en común)':''));return}const priorPaid=almaCtaPagado(b);const computedConcept=paymentConceptFor(almaCtaTotal(b),priorPaid,amount);")
-fsub("receipt.snapshot={client:b.client,", "if(almaCtaJuntos(b))receipt.cuentaId=b.cuentaId;receipt.snapshot={client:almaCtaNombre(b),")
-fsub("total:total(b),paidBefore:priorPaid,balanceAfter:Math.max(0,Math.round((balance(b)-amount)*100)/100)};", "total:almaCtaTotal(b),paidBefore:priorPaid,balanceAfter:Math.max(0,Math.round((almaCtaSaldo(b)-amount)*100)/100)};")
-fsub("const totalPrice=isNew?Number(form.elements.newPrice.value||0):(b?total(b):0);\n const prev=isNew?0:(b?paid(b):0);", "const totalPrice=isNew?Number(form.elements.newPrice.value||0):(b?almaCtaTotal(b):0);\n const prev=isNew?0:(b?almaCtaPagado(b):0);")
+     "amount>almaCcSaldo(b)+0.001){alert('El cobro debe ser mayor que cero y no superar el saldo de '+money(almaCcSaldo(b),cur(b))+(almaCcJuntos(b)?' (cuenta en común)':''));return}const priorPaid=almaCcPagado(b);const computedConcept=paymentConceptFor(almaCcTotal(b),priorPaid,amount);")
+fsub("receipt.snapshot={client:b.client,", "if(almaCcJuntos(b))receipt.cuentaId=b.cuentaId;receipt.snapshot={client:almaCcNombre(b),")
+fsub("total:total(b),paidBefore:priorPaid,balanceAfter:Math.max(0,Math.round((balance(b)-amount)*100)/100)};", "total:almaCcTotal(b),paidBefore:priorPaid,balanceAfter:Math.max(0,Math.round((almaCcSaldo(b)-amount)*100)/100)};")
+fsub("const totalPrice=isNew?Number(form.elements.newPrice.value||0):(b?total(b):0);\n const prev=isNew?0:(b?paid(b):0);", "const totalPrice=isNew?Number(form.elements.newPrice.value||0):(b?almaCcTotal(b):0);\n const prev=isNew?0:(b?almaCcPagado(b):0);")
 
 # Control: el código de la app tiene que compilar (evita publicar una página rota)
 import re as _re, shutil as _sh, subprocess as _sp, tempfile as _tf
