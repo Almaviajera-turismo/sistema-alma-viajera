@@ -1,0 +1,4 @@
+-- Cuenta compartida en salidas grupales (ver fuente/src/cuenta.js).
+-- cobrado_asignado: cobros propios + parte (según tarifa) de los cobros hechos a la cuenta en común (cobros.extra.cuentaId).
+-- preparar_cobro: si el cobro es a la cuenta en común, controla el saldo y arma las cifras del recibo con la cuenta de todos.
+-- (Aplicada en Supabase como migración 37_cuenta_compartida; el texto completo quedó en la base.)
