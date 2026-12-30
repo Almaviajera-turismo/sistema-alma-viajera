@@ -1349,3 +1349,16 @@ almaImportesPrep();
 document.addEventListener('focusin',e=>{const t=e.target;if(t?.matches?.('input[type="number"][step="0.01"]'))almaImporteCampo(t)},true);
 document.addEventListener('input',e=>{const t=e.target;if(!t?.dataset?.almaImp)return;let v=t.value;if(v.includes(',')){const n=v.replace(/\./g,'').replace(',','.');if(n!==v){const p=t.selectionStart-(v.length-n.length);t.value=n;try{t.setSelectionRange(p,p)}catch(_){}}}else if(/^\d{1,3}(\.\d{3})+$/.test(v)&&v.split('.').length>2)t.value=v.replace(/\./g,'')},true);
 new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1)almaImportesPrep(n)}).observe(document.body,{childList:true,subtree:true});
+
+/* ---------- Recibo: no se puede imprimir ni enviar hasta que el cobro quedó guardado en el servidor ---------- */
+function almaRecPend(id){return typeof window.almaCobroGuardado==='function'&&!!id&&!window.almaCobroGuardado(id)}
+function almaRecMarcar(){const d=$('receiptDialog');if(!d)return;const pend=d.open&&almaRecPend(window.currentReceiptId);
+ d.classList.toggle('alma-rec-pend',pend);
+ d.querySelectorAll('.receipt-tools button').forEach(b=>{b.disabled=pend});
+ let bn=$('almaRecPendBanner');
+ if(pend&&!bn){$('receiptPaper')?.insertAdjacentHTML('beforebegin','<div id="almaRecPendBanner" class="alma-rec-pendbanner">⏳ Guardando el cobro en el sistema… El recibo se puede imprimir o enviar recién cuando quede registrado.</div>')}
+ if(!pend&&bn)bn.remove()}
+{const o=window.showReceipt;window.showReceipt=(id,...a)=>{const r=o(id,...a);almaRecMarcar();return r}}
+{const o=window.print;window.print=(...a)=>{if($('receiptDialog')?.open&&!document.body.classList.contains('print-report')&&almaRecPend(window.currentReceiptId)){alert('Todavía no se puede imprimir: el cobro se está guardando. Esperá a que diga «✓ Guardado».');return}return o(...a)}}
+document.addEventListener('submit',e=>{if(e.target?.id==='receiptEmailForm'&&almaRecPend(window.currentReceiptId)){e.preventDefault();e.stopImmediatePropagation();alert('Todavía no se puede enviar: el cobro se está guardando.')}},true);
+(()=>{const st=document.createElement('style');st.textContent='.alma-rec-pendbanner{margin:0 auto 12px;max-width:850px;padding:12px 14px;border:2px solid #d66c1c;background:#fff4e6;color:#7a3d00;border-radius:10px;font-weight:700;text-align:center}#receiptDialog.alma-rec-pend #receiptPaper,#receiptDialog.alma-rec-pend #almaRecDup,#receiptDialog.alma-rec-pend .alma-corte{opacity:.35;filter:blur(1.5px);pointer-events:none}@media print{#receiptDialog.alma-rec-pend #receiptPaper,#receiptDialog.alma-rec-pend #almaRecDup,#receiptDialog.alma-rec-pend .alma-corte{display:none!important}#receiptDialog.alma-rec-pend .alma-rec-pendbanner{display:block!important;font-size:22px}#receiptDialog.alma-rec-pend .alma-rec-pendbanner::after{content:" — RECIBO NO VÁLIDO"}}';document.head.appendChild(st)})();

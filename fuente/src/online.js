@@ -348,16 +348,24 @@ function replaceState(fresh) {
 /* Guardado: compara con lo último guardado y envía solo los cambios   */
 /* ------------------------------------------------------------------ */
 let syncing = false, again = false;
+// Un recibo solo es válido cuando el servidor ya lo guardó (y le asignó su número)
+function almaCobroGuardado(id) { return !syncing && !!snap.payments?.has(id); }
+window.almaCobroGuardado = almaCobroGuardado;
 function scheduleSave() { if (syncing) { again = true; return; } runSync(); }
 async function runSync() {
   syncing = true; status('saving');
   try {
     do { again = false; await syncOnce(); } while (again);
-    status('ok');
+    syncing = false; status('ok');
     APP.render(); APP.refreshDetail?.();
+    // El recibo en pantalla se vuelve a dibujar con el número que fijó el servidor y recién ahí se puede imprimir
+    if (window.currentReceiptId && document.getElementById('receiptDialog')?.open) window.showReceipt(window.currentReceiptId);
   } catch (e) {
     status('error');
-    alert('No se pudo guardar: ' + e.message + '\n\nSe vuelven a cargar los datos del servidor.');
+    const rid = window.currentReceiptId, dlg = document.getElementById('receiptDialog');
+    const perdido = rid && dlg?.open && !snap.payments?.has(rid);
+    if (perdido) { try { dlg.close(); } catch (x) {} window.currentReceiptId = null; }
+    alert((perdido ? '⚠ EL COBRO NO SE REGISTRÓ.\nNo imprimas ni entregues ese recibo: no existe en el sistema.\n\nMotivo: ' : 'No se pudo guardar: ') + e.message + '\n\nSe vuelven a cargar los datos del servidor.' + (perdido ? ' Revisá el dato y volvé a registrar el cobro.' : ''));
     try { replaceState(await loadAll()); APP.render(); APP.refreshDetail?.(); status('ok'); } catch (e2) { status('error'); }
   } finally { syncing = false; }
 }
